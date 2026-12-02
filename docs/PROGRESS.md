@@ -12,6 +12,7 @@
 ### Windows laptop install, CSV import — 2026-11-25
 
 - Sagi (2026-11-25): run the site on the Windows laptop that holds the vehicle records until the company server is ready, then import those records. `pnpm package:windows` builds one zip with Node, PostgreSQL 16 and the site; it installs per user (no admin, internet or Docker), with Fleet Hub / Stop / Back up shortcuts, start at sign-in and data in `%LOCALAPPDATA%\FleetHub\data`. See `docs/WINDOWS.md`. The api serves the web build itself when `WEB_DIR` is set (no Caddy on the laptop).
+- Import: a field the sheet has no column for can take one value for every row ("Same for all rows…"), e.g. the manufacturer, which new vehicles need along with type and model (Sagi, 2026-12-02: a sheet without a manufacturer column failed on every row).
 - Import also reads .csv, .tsv and tab-separated .txt (quoted cells, `;` or tab separators, Excel's plain Hebrew CSV in Windows-1255).
 - Tests: web `readSheet.test.ts` (CSV), api `web-static.test.ts`, the `Windows package` workflow (install on a clean Windows machine).
 
