@@ -32,6 +32,7 @@ const KIND_OF: Record<
   WorkCard: 'workCards',
   WiggleTest: 'wiggleTests',
   VehicleDoc: 'vehicleDocs',
+  Transport: 'transports',
 };
 const MAX_FILES = 10;
 
@@ -73,6 +74,19 @@ async function ownerAllows(
     if (!write) return true;
     const { permissions } = await readAppSettings(db as never);
     return canEditCard(user.role, permissions, 'items');
+  }
+  // An item's transport (2026-12-29) follows the items card; a vehicle's is a record like any other.
+  if (ownerType === 'Transport') {
+    const t = await db.transport.findFirst({
+      where: { id: ownerId, deletedAt: null },
+      select: { itemId: true },
+    });
+    if (!t) return false;
+    if (t.itemId) {
+      if (!write) return true;
+      const { permissions } = await readAppSettings(db as never);
+      return canEditCard(user.role, permissions, 'items');
+    }
   }
   if (ownerType === 'Quote') {
     // The quote's own visibility rule: a file on a quote you can't see is "not found".

@@ -286,6 +286,7 @@ const SAME_RECORD: Record<RecordKind, string[]> = {
   workCards: ['description'],
   wiggleTests: [],
   vehicleDocs: ['kind'],
+  transports: [],
 };
 
 async function vehicleRefOf(tx: Tx, serial: string): Promise<VehicleRef | null> {

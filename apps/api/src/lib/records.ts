@@ -43,7 +43,8 @@ type ModelName =
   | 'note'
   | 'workCard'
   | 'wiggleTest'
-  | 'vehicleDoc';
+  | 'vehicleDoc'
+  | 'transport';
 
 export interface VehicleRef {
   id: string;
@@ -146,6 +147,30 @@ async function bumpUsage(
       },
     });
   }
+}
+
+/**
+ * The vehicle is where its latest location change or transport took it (a transport from the
+ * transport log moves it too, 2026-12-29). With neither, its place stays as it was set.
+ */
+async function syncLocation(ctx: Ctx) {
+  const where = { vehicleId: ctx.vehicle.id, deletedAt: null };
+  const orderBy = [{ date: 'desc' as const }, { createdAt: 'desc' as const }];
+  const select = { toLocationId: true, date: true, createdAt: true };
+  const [move, transport] = await Promise.all([
+    ctx.tx.movement.findFirst({ where, orderBy, select }),
+    ctx.tx.transport.findFirst({ where, orderBy, select }),
+  ]);
+  const later = (a: typeof move, b: typeof move) =>
+    !b ||
+    (!!a &&
+      (a.date > b.date || (a.date.getTime() === b.date.getTime() && a.createdAt >= b.createdAt)));
+  const last = later(move, transport) ? move : transport;
+  if (last)
+    await ctx.tx.vehicle.update({
+      where: { id: ctx.vehicle.id },
+      data: { locationId: last.toLocationId },
+    });
 }
 
 const EXPIRY_FIELD = {
@@ -256,19 +281,7 @@ export const KINDS: { [K in RecordKind]: KindConfig<K> } = {
             },
           ]
         : [],
-    // The vehicle is where its latest movement took it.
-    after: async (ctx) => {
-      const last = await ctx.tx.movement.findFirst({
-        where: { vehicleId: ctx.vehicle.id, deletedAt: null },
-        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-        select: { toLocationId: true },
-      });
-      if (last)
-        await ctx.tx.vehicle.update({
-          where: { id: ctx.vehicle.id },
-          data: { locationId: last.toLocationId },
-        });
-    },
+    after: (ctx) => syncLocation(ctx),
   },
   inspections: {
     model: 'inspection',
@@ -358,6 +371,38 @@ export const KINDS: { [K in RecordKind]: KindConfig<K> } = {
       failed: wiggleFailed((row.results ?? {}) as Record<string, string>),
     }),
     filters: (f) => (f.failed ? [{ failCount: { gt: 0 } }] : []),
+  },
+  transports: {
+    model: 'transport',
+    sourceType: 'Transport',
+    dateField: 'date',
+    createType: 'TRANSPORT',
+    search: ['notes', 'contractor'],
+    include: {
+      fromLocation: { select: { code: true } },
+      toLocation: { select: { code: true } },
+    },
+    data: async ({ fromLocation, toLocation, custom: _custom, ...rest }, ctx) => ({
+      ...rest,
+      fromLocationId: fromLocation
+        ? await lookupId(ctx.tx, 'location', fromLocation, 'fromLocation')
+        : null,
+      toLocationId: await lookupId(ctx.tx, 'location', toLocation, 'toLocation'),
+    }),
+    params: (row) => ({
+      from: code(row.fromLocation),
+      to: code(row.toLocation),
+      contractor: (row.contractor as string | null) ?? null,
+    }),
+    filters: (f) =>
+      f.location
+        ? [
+            {
+              OR: [{ fromLocation: { code: f.location } }, { toLocation: { code: f.location } }],
+            },
+          ]
+        : [],
+    after: (ctx) => syncLocation(ctx),
   },
   vehicleDocs: {
     model: 'vehicleDoc',

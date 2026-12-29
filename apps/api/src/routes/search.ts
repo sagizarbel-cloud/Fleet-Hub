@@ -51,6 +51,8 @@ const RECORDS = [
     date: 'createdAt',
     fields: ['title', 'number', 'notes'],
   },
+  // A vehicle's transports (2026-12-29); an item's have no vehicle and are left out here.
+  { kind: 'transports', model: 'transport', date: 'date', fields: ['contractor', 'notes'] },
 ] as const;
 
 const VEHICLE_FIELDS = [
@@ -142,7 +144,11 @@ export const searchRoutes: FastifyPluginAsync = async (app) => {
     const lists = await Promise.all(
       RECORDS.map(async (r) => {
         const rows = await (app.db[r.model] as unknown as Delegate).findMany({
-          where: { deletedAt: null, OR: anyOf(r.fields, q) },
+          where: {
+            deletedAt: null,
+            ...(r.model === 'transport' ? { vehicleId: { not: null } } : {}),
+            OR: anyOf(r.fields, q),
+          },
           orderBy: { [r.date]: 'desc' },
           take: 4,
           select: {
@@ -266,7 +272,8 @@ async function documents(db: Db, q: string): Promise<SearchHit[]> {
       select: { id: true, vehicle: veh },
     });
     for (const row of rows) {
-      const v = row.vehicle as { serial: string; type: { code: string } };
+      const v = row.vehicle as { serial: string; type: { code: string } } | null;
+      if (!v) continue;
       owners.set(`${ownerType}:${String(row.id)}`, {
         id: String(row.id),
         serial: v.serial,

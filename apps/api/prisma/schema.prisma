@@ -64,6 +64,8 @@ enum EventType {
   /// An engine-hours or odometer reading typed in on its own (2026-12-29: from the dashboard).
   USAGE_UPDATED
   VEHICLE_DOC
+  /// A transport of the vehicle by a hauler (2026-12-29: the transport log).
+  TRANSPORT
 }
 
 enum MalfunctionSeverity {
@@ -137,16 +139,18 @@ model Department {
 }
 
 model Location {
-  id        String     @id @default(cuid())
-  code      String     @unique
-  nameEn    String
-  nameHe    String
-  sortOrder Int        @default(0)
-  active    Boolean    @default(true)
-  vehicles  Vehicle[]
-  movesFrom Movement[] @relation("MovementFrom")
-  movesTo   Movement[] @relation("MovementTo")
-  items     Item[]
+  id             String      @id @default(cuid())
+  code           String      @unique
+  nameEn         String
+  nameHe         String
+  sortOrder      Int         @default(0)
+  active         Boolean     @default(true)
+  vehicles       Vehicle[]
+  movesFrom      Movement[]  @relation("MovementFrom")
+  movesTo        Movement[]  @relation("MovementTo")
+  transportsFrom Transport[] @relation("TransportFrom")
+  transportsTo   Transport[] @relation("TransportTo")
+  items          Item[]
 }
 
 model VehicleType {
@@ -259,6 +263,7 @@ model Vehicle {
   fluidAdditions  FluidAddition[]
   fuelEntries     FuelEntry[]
   movements       Movement[]
+  transports      Transport[]
   inspections     Inspection[]
   notes           Note[]
   workCards       WorkCard[]
@@ -578,6 +583,40 @@ model Movement {
   @@index([vehicleId, date])
 }
 
+/**
+ * A transport of a vehicle or of an item (2026-12-29: the transport log). Exactly one of
+ * vehicleId and itemId is set. A vehicle's transports are a record card with timeline events;
+ * an item's are part of the item's own history.
+ */
+model Transport {
+  id             String    @id @default(cuid())
+  vehicleId      String?
+  vehicle        Vehicle?  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  itemId         String?
+  item           Item?     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  date           DateTime
+  fromLocationId String?
+  fromLocation   Location? @relation("TransportFrom", fields: [fromLocationId], references: [id])
+  toLocationId   String
+  toLocation     Location  @relation("TransportTo", fields: [toLocationId], references: [id])
+  /// Who hauled it, what it cost, how long and how far (the same as a location change).
+  contractor     String?
+  cost           Decimal?  @db.Decimal(12, 2)
+  durationHours  Decimal?  @db.Decimal(6, 1)
+  distanceKm     Int?
+  custom         Json?
+  notes          String?
+  createdById    String?
+  updatedById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  @@index([vehicleId, date])
+  @@index([itemId, date])
+  @@index([date])
+}
+
 model Inspection {
   id          String         @id @default(cuid())
   vehicleId   String
@@ -661,6 +700,7 @@ model Item {
   updatedAt        DateTime         @updatedAt
   assignments      ItemAssignment[]
   repairs          ItemRepair[]
+  transports       Transport[]
 
   @@index([currentVehicleId])
   @@index([locationId])
