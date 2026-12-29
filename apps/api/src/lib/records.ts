@@ -349,7 +349,7 @@ export const KINDS: { [K in RecordKind]: KindConfig<K> } = {
     sourceType: 'WiggleTest',
     dateField: 'date',
     createType: 'WIGGLE_TEST',
-    search: ['notes'],
+    search: ['notes', 'inspector'],
     data: async (input, ctx) => {
       const profile = await wiggleProfileFor(ctx);
       const { missing, extra } = wiggleProblems(profile, input.results);
@@ -365,6 +365,7 @@ export const KINDS: { [K in RecordKind]: KindConfig<K> } = {
         results: input.results,
         failCount: wiggleFailed(input.results).length,
         notes: input.notes,
+        inspector: input.inspector,
       };
     },
     params: (row) => ({

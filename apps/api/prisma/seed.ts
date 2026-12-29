@@ -1065,6 +1065,8 @@ async function seedWiggleTests(
   authors: string[],
 ) {
   const notes = ['רעש חריג בסיבוב', 'מצלמה אחורית מלוכלכת, נוקתה', 'הקשר חלש באזור המחצבה'];
+  // Who did the check (2026-12-29), typed on the form. Made-up names.
+  const inspectors = ['יוסי בודק', 'רונית מפעילה', 'אבי מכונאי'];
   let n = 0;
   for (const vehicleId of Object.values(vehicleIds)) {
     const v = await db.vehicle.findUniqueOrThrow({
@@ -1088,6 +1090,7 @@ async function seedWiggleTests(
           results,
           failCount: bad ? 1 : 0,
           notes: n % 7 === 0 ? pick(notes, n) : null,
+          inspector: pick(inspectors, n),
           createdById,
         },
       });
