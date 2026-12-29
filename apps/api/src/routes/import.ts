@@ -8,6 +8,7 @@ import {
 } from '@fleet-hub/shared';
 import { runImport } from '../lib/import';
 import { parse } from '../lib/http';
+import { APPROVAL_LIMIT, hasFleetData } from '../lib/bulk-guard';
 import { requireRole } from '../plugins/auth';
 
 /**
@@ -33,10 +34,16 @@ export const importRoutes: FastifyPluginAsync<{ codeKey: string }> = async (app,
     return runImport(app.db, req.user!, target, body, { commit: false, codeKey: opts.codeKey });
   });
 
-  app.post('/:target/commit', admin, async (req) => {
+  app.post('/:target/commit', { ...admin, config: APPROVAL_LIMIT }, async (req) => {
     const { target } = parse(importParams, req.params);
-    const body = parse(importBody, req.body);
+    const { password, ...body } = parse(importBody, req.body);
     const user = req.user!;
+    // On the server, an import into a fleet that already has data needs a data owner's password
+    // and a snapshot to roll back to (Sagi, 2026-12-29).
+    if (app.bulk.enabled && (await hasFleetData(app.db))) {
+      await app.bulk.approve(req, password);
+      await app.bulk.snapshot('before-import', user.name);
+    }
     const result = await runImport(app.db, user, target, body, {
       commit: true,
       codeKey: opts.codeKey,

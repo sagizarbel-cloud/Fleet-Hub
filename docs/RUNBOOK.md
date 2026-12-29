@@ -140,7 +140,7 @@ Finally, open the site on a phone using mobile data (not the office Wi-Fi) to co
 For a server at home or behind a router: visitors reach Cloudflare, and the `cloudflared` container connects out to it. No open ports, no public IP and no certificate on the server. Cloudflare decrypts the traffic on the way through. The domain must be on Cloudflare's name servers.
 
 1. Install Docker (step 1; Compose 2.24 or newer) and get the code (step 2). Skip the firewall commands.
-2. `deploy/init-env.sh fleet.example.com --tunnel /srv/data/fleet-hub` writes `deploy/.env` and makes the folder for all data: `pgdata`, `uploads` and `backups`. If that disk isn't mounted, the containers refuse to start instead of starting an empty site.
+2. `deploy/init-env.sh fleet.example.com --tunnel /srv/data/fleet-hub` writes `deploy/.env` and makes the folder for all data: `pgdata`, `uploads`, `backups` and `bridge`. If that disk isn't mounted, the containers refuse to start instead of starting an empty site.
 3. In Cloudflare: **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**. Add a public hostname for the domain with the service `http://caddy:80`, and a second one for `www`. Put the tunnel's token in `deploy/.env` as `TUNNEL_TOKEN=…`. It is a secret.
 4. Continue with step 4, step 5 and the smoke test.
 
@@ -156,6 +156,8 @@ The `backup` container saves the database and uploads every night at 02:30 (`BAC
 | List backups | `docker compose exec backup bash /backup.sh list` |
 | Put one back | `docker compose exec backup bash /backup.sh restore <name>`, then `docker compose restart api` |
 | Did last night's run work? | `docker compose logs --since 24h backup` |
+
+Admins also have these under **Settings → Backups**. Rolling back there, and importing into a fleet that already has data, asks for the password of someone listed in `DATA_OWNERS` in `deploy/.env` (account emails, comma separated; empty means any admin) and takes a snapshot first.
 
 A restore first checks the backup and snapshots the current data, so it can be undone by restoring that snapshot.
 

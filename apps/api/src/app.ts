@@ -22,6 +22,8 @@ import { vehicleRoutes } from './routes/vehicles';
 import { settingsRoutes } from './routes/settings';
 import { userRoutes } from './routes/users';
 import { importRoutes } from './routes/import';
+import { backupRoutes } from './routes/backups';
+import { bulkGuardPlugin } from './lib/bulk-guard';
 import { fuelRoutes } from './routes/fuel';
 import { searchRoutes } from './routes/search';
 import { telematicsRoutes } from './routes/telematics';
@@ -52,6 +54,11 @@ export async function buildApp(env: Env, opts: FastifyServerOptions = {}) {
   await app.register(rateLimit, { global: false });
   await app.register(authPlugin);
   await app.register(fuelBusPlugin);
+  await app.register(bulkGuardPlugin, {
+    bridgeDir: env.BACKUP_BRIDGE_DIR,
+    owners: env.DATA_OWNERS,
+    databaseUrl: env.DATABASE_URL,
+  });
 
   // CSRF defense on top of SameSite cookies: writes must come from our own origin.
   app.addHook('onRequest', async (req) => {
@@ -106,6 +113,7 @@ export async function buildApp(env: Env, opts: FastifyServerOptions = {}) {
   await app.register(settingsRoutes, { prefix: '/api/settings' });
   await app.register(userRoutes, { prefix: '/api/users' });
   await app.register(importRoutes, { prefix: '/api/import', codeKey: env.FLEET_CODE_KEY });
+  await app.register(backupRoutes, { prefix: '/api/backups' });
   await app.register(fuelRoutes, { prefix: '/api/fuel' });
   await app.register(searchRoutes, { prefix: '/api/search' });
   await app.register(telematicsRoutes, { prefix: '/api/telematics' });

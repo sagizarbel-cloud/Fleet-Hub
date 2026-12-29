@@ -18,11 +18,8 @@ fi
 if [ -e .env ]; then echo "deploy/.env already exists, leaving it alone." >&2; exit 1; fi
 umask 077
 if [ -n "$data" ]; then
-  mkdir -p "$data/pgdata" "$data/uploads" "$data/backups"
-  # The api container writes uploads as user 1000.
-  if [ "$(stat -c %u "$data/uploads")" != 1000 ]; then
-    echo "Run this once: sudo chown 1000:1000 $data/uploads" >&2
-  fi
+  # The backup container gives uploads and bridge to the api user when it starts.
+  mkdir -p "$data/pgdata" "$data/uploads" "$data/backups" "$data/bridge"
 fi
 sed -e "s|^DOMAIN=\$|DOMAIN=$domain|" \
     -e "s|^POSTGRES_PASSWORD=\$|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" \

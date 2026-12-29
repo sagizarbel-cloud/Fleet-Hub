@@ -12,7 +12,8 @@
 ### Home server install, part 1 — 2026-12-29
 
 - Sagi's home server is the Fleet Hub server for now, at fleet-hub-tfi.com through a Cloudflare Tunnel. `deploy/docker-compose.tunnel.yml` adds the tunnel, keeps all data under `DATA_DIR`, and backs up nightly with a checked, undoable restore (`deploy/backup/backup.sh`).
-- Next: password check and automatic snapshots before bulk changes in the app, then the laptop export and comparison. Still open: a backup copy off the server.
+- Settings → Backups lists the backups and rolls back to one. Rolling back, and importing into a fleet that already has data, needs a data owner's password (`DATA_OWNERS`) and takes a snapshot first. Other admins can't make a password reset link for a data owner.
+- Next: the laptop export and comparison. Still open: a backup copy off the server.
 
 ### Transport log — 2026-12-29
 

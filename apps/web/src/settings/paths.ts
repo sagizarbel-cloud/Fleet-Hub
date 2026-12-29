@@ -8,6 +8,7 @@ export const SETTINGS_SECTIONS = [
   'report',
   'users',
   'import',
+  'backups',
   'live',
 ] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
@@ -25,6 +26,8 @@ export const SETTINGS_PATHS: Record<SettingsSection, { path: string; role: Role 
   report: { path: '/settings/report', role: 'ADMIN' },
   users: { path: '/settings/users', role: 'ADMIN' },
   import: { path: '/settings/import', role: 'ADMIN' },
+  // Snapshots and rolling back (Sagi, 2026-12-29).
+  backups: { path: '/settings/backups', role: 'ADMIN' },
   // Live data connections (2026-11-15): tokens for connected vehicles.
   live: { path: '/settings/live', role: 'ADMIN' },
 };

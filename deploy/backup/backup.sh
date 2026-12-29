@@ -3,15 +3,21 @@
 #   docker compose exec backup bash /backup.sh snapshot before-update   take one now
 #   docker compose exec backup bash /backup.sh list                     what there is
 #   docker compose exec backup bash /backup.sh restore <name>           put one back (then: docker compose restart api)
-# A backup is a folder with db.dump, uploads/ and info.json. Uploaded files are never changed after
+# In the app: Settings → Backups. A backup is a folder with db.dump, uploads/ and info.json. Uploaded files are never changed after
 # they are saved, so each backup hard-links them: it costs almost no space, but it is on the same
 # disk. Keep a copy off the server too.
 set -euo pipefail
+# A failure inside $(…) must stop the script too, or a broken backup would pass for a good one.
+shopt -s inherit_errexit
 DATA="${DATA:-/data}"
 DB="${DB:-fleethub}"
 OUT="$DATA/backups"
-mkdir -p "$OUT"
+# Where the api leaves requests (<id>.req) and reads answers (<id>.done) and backups.json.
+BRIDGE="$DATA/bridge"
+mkdir -p "$OUT" "$BRIDGE"
 chmod 700 "$OUT"
+# Who asked, as a JSON value; the api passes it on.
+BY="${BY:-null}"
 
 log() { echo "$(date '+%F %T') $*" >&2; }
 sql() { psql -X -q -At -v ON_ERROR_STOP=1 -d postgres "$@"; }
@@ -29,8 +35,15 @@ prune() { # kind keep
     while read -r old; do rm -rf -- "$old"; log "removed old backup ${old##*/}"; done
 }
 
+list() { find "$OUT" -mindepth 2 -maxdepth 2 -name info.json -not -path '*/.partial/*' | sort -r | xargs -r cat; }
+
+publish() { # the list the Settings page shows
+  { printf '['; list | paste -sd, -; printf ']'; } >"$BRIDGE/.backups.tmp"
+  mv "$BRIDGE/.backups.tmp" "$BRIDGE/backups.json"
+}
+
 snapshot() { # kind reason -> prints the name
-  local kind="$1" reason name tmp files
+  local kind="$1" reason name tmp files sum
   reason="$(printf '%s' "${2:-manual}" | tr -c 'A-Za-z0-9-' '-' | cut -c1-40)"
   name="$(date '+%Y-%m-%d-%H%M%S')_${kind}_${reason}"
   tmp="$OUT/.partial"
@@ -41,11 +54,12 @@ snapshot() { # kind reason -> prints the name
   pg_restore --list "$tmp/db.dump" >/dev/null
   copy_uploads "$DATA/uploads" "$tmp/uploads"
   files="$(find "$tmp/uploads" -type f | wc -l)"
-  printf '{"name":"%s","at":"%s","kind":"%s","reason":"%s","files":%d,"dumpSha256":"%s"}\n' \
-    "$name" "$(date -u +%FT%TZ)" "$kind" "$reason" "$files" \
-    "$(sha256sum "$tmp/db.dump" | cut -d' ' -f1)" >"$tmp/info.json"
+  sum="$(sha256sum "$tmp/db.dump" | cut -d' ' -f1)"
+  printf '{"name":"%s","at":"%s","kind":"%s","reason":"%s","by":%s,"files":%d,"dumpSha256":"%s"}\n' \
+    "$name" "$(date -u +%FT%TZ)" "$kind" "$reason" "$BY" "$files" "$sum" >"$tmp/info.json"
   sync -f "$tmp"
   mv "$tmp" "$OUT/$name"
+  publish
   log "saved $name"
   echo "$name"
 }
@@ -57,7 +71,7 @@ restore() { # name
   want="$(sed -n 's/.*"dumpSha256":"\([0-9a-f]*\)".*/\1/p' "$from/info.json")"
   [ "$(sha256sum "$from/db.dump" | cut -d' ' -f1)" = "$want" ] || { log "$name is damaged"; exit 1; }
   # What is there now is kept, so a restore can be undone the same way.
-  snapshot snapshot before-restore >/dev/null
+  UNDO="$(snapshot snapshot before-restore)"
   # Fill a second database first; the live one is only swapped out once that worked.
   sql -c "DROP DATABASE IF EXISTS $next WITH (FORCE)" -c "CREATE DATABASE $next TEMPLATE template0"
   pg_restore --exit-on-error --no-owner -d "$next" "$from/db.dump"
@@ -73,17 +87,39 @@ restore() { # name
   sql -c "DROP DATABASE $old WITH (FORCE)"
   # A copy taken before today's nightly one still counts; prune after the swap, never before.
   prune snapshot "${KEEP_SNAPSHOTS:-30}"
+  publish
   log "restored $name"
+  echo "$UNDO"
+}
+
+serve() { # one request file from the api
+  local req="$1" id action arg by name
+  id="$(basename "$req" .req)"
+  mv "$req" "$BRIDGE/$id.run" 2>/dev/null || return 0
+  { IFS= read -r action; IFS= read -r arg; IFS= read -r by; } <"$BRIDGE/$id.run" || true
+  case "$action" in
+    snapshot | restore) name="$(BY="$by" bash "$0" "$action" "$arg" | tail -n 1)" || name='' ;;
+    *) name='' ;;
+  esac
+  if [ -n "$name" ]; then echo "ok $name"; else echo failed; fi >"$BRIDGE/.$id.tmp"
+  mv "$BRIDGE/.$id.tmp" "$BRIDGE/$id.done"
+  rm -f "$BRIDGE/$id.run"
 }
 
 nightly() {
   snapshot nightly daily >/dev/null
   prune nightly "${KEEP_NIGHTLY:-14}"
+  publish
   date -u +%FT%TZ >"$OUT/.last-nightly"
 }
 
 loop() {
-  local day tried=''
+  local day tried='' req
+  # The api runs as user 1000 and writes to both.
+  chown 1000:1000 "$DATA/uploads" "$BRIDGE"
+  chmod 700 "$BRIDGE"
+  rm -f "$BRIDGE"/*.req "$BRIDGE"/*.run "$BRIDGE"/*.done "$BRIDGE"/*.tmp
+  publish
   log "nightly backup at ${BACKUP_AT:-02:30}"
   while true; do
     day="$(date +%F)"
@@ -93,7 +129,10 @@ loop() {
       tried="$(date +%F-%H)"
       bash "$0" nightly || log "NIGHTLY BACKUP FAILED"
     fi
-    sleep 60
+    for _ in {1..60}; do
+      for req in "$BRIDGE"/*.req; do if [ -e "$req" ]; then serve "$req"; fi; done
+      sleep 1
+    done
   done
 }
 
@@ -102,6 +141,6 @@ case "${1:-}" in
   nightly) lock; nightly ;;
   snapshot) lock; snapshot snapshot "${2:-manual}"; prune snapshot "${KEEP_SNAPSHOTS:-30}" ;;
   restore) lock; restore "${2:-}" ;;
-  list) find "$OUT" -mindepth 2 -maxdepth 2 -name info.json | sort -r | xargs -r cat ;;
+  list) list ;;
   *) echo "Usage: backup.sh snapshot [reason] | list | restore <name> | nightly | loop" >&2; exit 2 ;;
 esac

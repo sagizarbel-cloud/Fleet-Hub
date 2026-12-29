@@ -913,7 +913,8 @@
       "required": "Record fields",
       "report": "Printed reports",
       "live": "Live data",
-      "permissions": "Permissions"
+      "permissions": "Permissions",
+      "backups": "Backups"
     },
     "loadFailed": "Couldn't load this. Try again.",
     "mine": {
@@ -1110,6 +1111,45 @@
       "tokenTitle": "Token for {{name}}",
       "tokenOnce": "Copy the token now: it is shown only once. Put it in the tracker or the provider's settings, sent as \"Authorization: Bearer <token>\".",
       "token": "Token"
+    },
+    "backups": {
+      "hint": "The site saves a backup every night. It also saves one before each import into a fleet that has data, and before each rollback.",
+      "off": "Backups run on the server install. This copy of Fleet Hub doesn't have them; use its Back up shortcut instead.",
+      "now": "Back up now",
+      "working": "Backing up…",
+      "nowFailed": "The backup failed. Nothing was saved.",
+      "none": "No backups yet.",
+      "stale": "No nightly backup in the last two days. Tell whoever looks after the server.",
+      "by": "by {{name}}",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} files",
+      "rollBack": "Roll back",
+      "ownerOnly": "Only a data owner can roll back or import into a filled fleet.",
+      "reason": {
+        "daily": "Nightly backup",
+        "manual": "Backup by request",
+        "before-import": "Before an Excel import",
+        "before-restore": "Before a rollback",
+        "other": "Snapshot"
+      },
+      "approve": {
+        "password": "Your password",
+        "failed": "The snapshot failed, so nothing was changed.",
+        "error": "Something went wrong. Check the data before trying again."
+      },
+      "restore": {
+        "title": "Roll back?",
+        "warning": "Everything returns to how it was on {{date}}. Changes made since then disappear, for everyone.",
+        "undo": "What's there now is saved first, so the rollback can be undone.",
+        "submit": "Roll back",
+        "working": "Rolling back…"
+      },
+      "import": {
+        "title": "Import into the fleet?",
+        "warning": "The fleet already has data. A snapshot is saved first, so the import can be rolled back under Settings → Backups.",
+        "submit": "Import",
+        "working": "Saving a snapshot and importing…"
+      }
     }
   },
   "reset": {

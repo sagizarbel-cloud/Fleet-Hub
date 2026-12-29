@@ -16,7 +16,14 @@ import { Button } from '@/components/ui/button';
 import { isolate } from '@/lib/bidi';
 import { cn } from '@/lib/cn';
 import { INPUT } from '@/money/form';
-import { fetchSavedMapping, useRunImport, type ImportResult, type ImportRow } from './api';
+import { ApproveSheet } from './ApproveSheet';
+import {
+  fetchSavedMapping,
+  useBackups,
+  useRunImport,
+  type ImportResult,
+  type ImportRow,
+} from './api';
 import { Panel } from './MySettings';
 import { atHeaderRow, fromBlocks, readTableFile, type SheetData } from './readSheet';
 
@@ -81,6 +88,9 @@ export default function ImportPage() {
   const [done, setDone] = useState<ImportResult | null>(null);
   const [problemsOnly, setProblemsOnly] = useState(false);
   const [over, setOver] = useState(false);
+  const backups = useBackups();
+  /** The server asks for a data owner's password before changing a fleet that has data. */
+  const [asking, setAsking] = useState(false);
 
   const sheet = sheets?.[sheetIndex] ?? null;
 
@@ -158,13 +168,14 @@ export default function ImportPage() {
     setDone(null);
     run.mutate({ target, body: b, commit: false }, { onSuccess: setPreview });
   };
-  const commit = () => {
+  const commit = (password?: string) => {
     const b = body();
     if (!b) return;
     run.mutate(
-      { target, body: b, commit: true },
+      { target, body: { ...b, password }, commit: true },
       {
         onSuccess: (r) => {
+          setAsking(false);
           setDone(r);
           setPreview(null);
         },
@@ -442,7 +453,11 @@ export default function ImportPage() {
           />
           <div className="flex flex-wrap items-center gap-3">
             <Button
-              onClick={commit}
+              onClick={() => {
+                run.reset();
+                if (backups.data?.importNeedsPassword) setAsking(true);
+                else commit();
+              }}
               disabled={run.isPending || preview.counts.created + preview.counts.updated === 0}
               data-testid="import-commit"
             >
@@ -472,6 +487,19 @@ export default function ImportPage() {
             <Link to="/">{t('import.result.toDashboard')}</Link>
           </Button>
         </Panel>
+      )}
+      {asking && (
+        <ApproveSheet
+          title={t('settings.backups.import.title')}
+          submit={t('settings.backups.import.submit')}
+          working={t('settings.backups.import.working')}
+          pending={run.isPending}
+          error={run.error}
+          onClose={() => setAsking(false)}
+          onSubmit={commit}
+        >
+          <p>{t('settings.backups.import.warning')}</p>
+        </ApproveSheet>
       )}
     </div>
   );

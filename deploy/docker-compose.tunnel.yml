@@ -6,11 +6,30 @@ services:
     volumes: !override
       # create_host_path: false - if the data disk isn't mounted, refuse to start rather than
       # start an empty database on the system disk.
-      - { type: bind, source: '${DATA_DIR:?}/pgdata', target: /var/lib/postgresql/data, bind: { create_host_path: false } }
+      - {
+          type: bind,
+          source: '${DATA_DIR:?}/pgdata',
+          target: /var/lib/postgresql/data,
+          bind: { create_host_path: false },
+        }
 
   api:
+    environment:
+      BACKUP_BRIDGE_DIR: /data/bridge
+      DATA_OWNERS: ${DATA_OWNERS:-}
     volumes: !override
-      - { type: bind, source: '${DATA_DIR:?}/uploads', target: /data/uploads, bind: { create_host_path: false } }
+      - {
+          type: bind,
+          source: '${DATA_DIR:?}/bridge',
+          target: /data/bridge,
+          bind: { create_host_path: false },
+        }
+      - {
+          type: bind,
+          source: '${DATA_DIR:?}/uploads',
+          target: /data/uploads,
+          bind: { create_host_path: false },
+        }
 
   caddy:
     ports: !reset []
