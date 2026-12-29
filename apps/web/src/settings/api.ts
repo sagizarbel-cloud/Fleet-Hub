@@ -156,6 +156,8 @@ export interface ImportResult {
   runId: string | null;
   counts: { created: number; updated: number; skipped: number; errors: number };
   results: ImportRow[];
+  /** List values the sheet brought that the lists lacked, added by the import. */
+  newValues?: { list: 'departments' | 'locations' | 'fluidTypes' | 'fuelTypes'; name: string }[];
 }
 
 export const fetchSavedMapping = (target: ImportTarget, signature: string) =>

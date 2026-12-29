@@ -53,6 +53,11 @@ const serial: ImportField = {
     'מס צי',
     'מספר פנימי',
     'מס׳ פנימי',
+    'מס״ד',
+    'מזהה',
+    'מזהה כלי',
+    'מזהה צמ״ה',
+    'id',
   ],
 };
 /**
@@ -86,12 +91,51 @@ const date = (key = 'date', extra: string[] = []): ImportField => ({
 const hours: ImportField = {
   key: 'engineHours',
   kind: 'number',
-  aliases: ['hours', 'engine hours', 'hour meter', 'hrs', 'שעות', 'שעות מנוע', 'מונה שעות', 'ש״מ'],
+  aliases: [
+    'hours',
+    'engine hours',
+    'hour meter',
+    'hrs',
+    'שעות',
+    'שעות מנוע',
+    'מונה שעות',
+    'ש״מ',
+    'שע״מ',
+    'שעמ',
+  ],
 };
 const km: ImportField = {
   key: 'odometerKm',
   kind: 'number',
-  aliases: ['km', 'odometer', 'mileage', 'ק"מ', 'קילומטרים', 'קילומטראז׳', 'מד אוץ', 'מונה ק"מ'],
+  aliases: [
+    'km',
+    'odometer',
+    'mileage',
+    'ק"מ',
+    'קמ',
+    'קילומטרים',
+    'קילומטראז׳',
+    'מד אוץ',
+    'מונה ק"מ',
+  ],
+};
+/**
+ * One column with km for road vehicles and engine hours for machines ("ק״מ / שע״מ"): each row's
+ * number goes to whichever its vehicle type counts. Listed before km and hours so it takes the
+ * column first.
+ */
+const usage: ImportField = {
+  key: 'usage',
+  kind: 'number',
+  aliases: [
+    'ק"מ / שע"מ',
+    'שע"מ / ק"מ',
+    'ק"מ / ש"מ',
+    'km / hours',
+    'hours / km',
+    'km or hours',
+    'מונה',
+  ],
 };
 const cost: ImportField = {
   key: 'cost',
@@ -144,19 +188,34 @@ export const IMPORT_FIELDS: Record<ImportTarget, ImportField[]> = {
       kind: 'text',
       aliases: ['license', 'plate', 'licence', 'רישוי', 'מספר רישוי', 'מס׳ רישוי', 'לוחית'],
     },
-    { key: 'department', kind: 'list', aliases: ['department', 'dept', 'מחלקה', 'אגף'] },
+    {
+      key: 'department',
+      kind: 'list',
+      aliases: ['department', 'dept', 'team', 'מחלקה', 'אגף', 'ציוות', 'צוות', 'שיוך'],
+    },
     {
       key: 'location',
       kind: 'list',
       aliases: ['location', 'site', 'yard', 'מיקום', 'אתר', 'מיקום נוכחי'],
     },
-    { key: 'operatorName', kind: 'text', aliases: ['operator', 'driver', 'מפעיל', 'נהג', 'אחראי'] },
+    {
+      key: 'operatorName',
+      kind: 'text',
+      aliases: ['operator', 'driver', 'responsible', 'מפעיל', 'נהג', 'אחראי', 'אחריות'],
+    },
+    usage,
     km,
     hours,
     {
       key: 'nextServiceDate',
       kind: 'date',
-      aliases: ['next service', 'טיפול הבא', 'תאריך טיפול הבא'],
+      aliases: ['next service date', 'תאריך טיפול הבא', 'תאריך לטיפול הבא'],
+    },
+    /** A date, or the km / engine hours the next service is due at (by the vehicle's type). */
+    {
+      key: 'nextService',
+      kind: 'text',
+      aliases: ['next service', 'next service at', 'טיפול הבא', 'לטיפול הבא', 'טיפול הבא ב'],
     },
     {
       key: 'annualTestExpiry',
@@ -171,7 +230,12 @@ export const IMPORT_FIELDS: Record<ImportTarget, ImportField[]> = {
       kind: 'number',
       aliases: ['purchase price', 'price', 'מחיר רכישה', 'מחיר'],
     },
-    { key: 'warrantyExpiry', kind: 'date', aliases: ['warranty', 'אחריות'] },
+    // Not plain "אחריות": in fleet sheets that column names the person responsible.
+    {
+      key: 'warrantyExpiry',
+      kind: 'date',
+      aliases: ['warranty', 'warranty expiry', 'תום אחריות', 'אחריות עד', 'תוקף אחריות'],
+    },
   ],
   service: [
     vehicleRef,
@@ -188,6 +252,7 @@ export const IMPORT_FIELDS: Record<ImportTarget, ImportField[]> = {
       aliases: ['vendor', 'garage', 'supplier', 'workshop', 'מוסך', 'ספק', 'נותן שירות'],
     },
     cost,
+    usage,
     km,
     hours,
   ],
@@ -208,7 +273,11 @@ export const IMPORT_FIELDS: Record<ImportTarget, ImportField[]> = {
       kind: 'number',
       aliases: ['downtime', 'השבתה', 'שעות השבתה', 'זמן השבתה'],
     },
-    { key: 'resolvedAt', kind: 'date', aliases: ['resolved', 'fixed', 'תוקן', 'תאריך תיקון'] },
+    {
+      key: 'resolvedAt',
+      kind: 'date',
+      aliases: ['resolved', 'fixed', 'תוקן', 'תאריך תיקון', 'תאריך טיפול', 'תאריך סגירה'],
+    },
   ],
   fluids: [
     vehicleRef,
@@ -237,6 +306,7 @@ export const IMPORT_FIELDS: Record<ImportTarget, ImportField[]> = {
       aliases: ['liters', 'litres', 'fuel', 'ליטרים', 'ליטר', 'סולר', 'דלק'],
     },
     cost,
+    usage,
     km,
     hours,
     // Revisions 1. Never required here, even when an admin makes them mandatory in the form.
@@ -311,11 +381,22 @@ export const IMPORT_FIELDS: Record<ImportTarget, ImportField[]> = {
       key: 'name',
       kind: 'text',
       required: true,
-      aliases: ['item', 'name', 'description', 'פריט', 'שם', 'שם פריט', 'תיאור'],
+      aliases: [
+        'item',
+        'name',
+        'description',
+        'internal id',
+        'פריט',
+        'שם',
+        'שם פריט',
+        'תיאור',
+        'מס״ד פנימי',
+        'מזהה',
+      ],
     },
     { key: 'kind', kind: 'choice', aliases: ['kind', 'type', 'סוג'] },
     { key: 'model', kind: 'text', aliases: ['model', 'דגם'] },
-    { key: 'spec', kind: 'text', aliases: ['spec', 'size', 'מפרט', 'גודל'] },
+    { key: 'spec', kind: 'text', aliases: ['spec', 'size', 'weight', 'מפרט', 'גודל', 'משקל'] },
     {
       key: 'itemSerial',
       kind: 'text',
@@ -324,7 +405,17 @@ export const IMPORT_FIELDS: Record<ImportTarget, ImportField[]> = {
     {
       key: 'vehicle',
       kind: 'text',
-      aliases: ['vehicle', 'on', 'assigned to', 'כלי', 'משויך', 'משויך לכלי', 'על כלי', 'רכב'],
+      aliases: [
+        'vehicle',
+        'on',
+        'assigned to',
+        'כלי',
+        'משויך',
+        'משויך לכלי',
+        'על כלי',
+        'רכב',
+        'צמוד לכלי',
+      ],
     },
   ],
 };
@@ -334,7 +425,7 @@ export const normHeader = (h: string) =>
   h
     .toLowerCase()
     .replace(/[֑-ׇ]/g, '')
-    .replace(/[׳'`"״’]/g, '"')
+    .replace(/[׳'`"״’]+/g, '"')
     .replace(/[_\-./:()]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -344,12 +435,14 @@ export const headerSignature = (headers: string[]) => headers.map(normHeader).jo
 
 /**
  * A first guess at the matching. Exact header matches go first for every field, so a field
- * that only partly matches can't take a column another field names exactly; then each field
- * left takes the header holding its longest alias.
+ * that only partly matches can't take a column another field names exactly; then the longest
+ * partial match anywhere goes next, so "ק״מ / שע״מ לטיפול הבא" is the next service rather
+ * than the odometer.
  */
 export function guessMapping(
   target: ImportTarget,
   headers: string[],
+  rows: unknown[][] = [],
 ): Record<string, number | null> {
   const normed = headers.map(normHeader);
   const fields = IMPORT_FIELDS[target].map((f) => ({ f, aliases: f.aliases.map(normHeader) }));
@@ -360,22 +453,46 @@ export function guessMapping(
     out[f.key] = pick === -1 ? null : pick;
     if (pick !== -1) taken.add(pick);
   }
-  for (const { f, aliases } of fields) {
-    if (out[f.key] !== null) continue;
-    let best = -1;
-    let bestLength = 0;
-    normed.forEach((h, i) => {
-      if (taken.has(i) || h.length < 2) return;
-      for (const a of aliases)
-        if (a.length > 2 && a.length > bestLength && h.includes(a)) {
-          best = i;
-          bestLength = a.length;
-        }
+  const partial: { key: string; col: number; length: number; order: number }[] = [];
+  fields.forEach(({ f, aliases }, order) => {
+    if (out[f.key] !== null) return;
+    normed.forEach((h, col) => {
+      if (taken.has(col) || h.length < 2) return;
+      const length = Math.max(
+        0,
+        ...aliases.filter((a) => a.length > 2 && h.includes(a)).map((a) => a.length),
+      );
+      if (length) partial.push({ key: f.key, col, length, order });
     });
-    out[f.key] = best === -1 ? null : best;
-    if (best !== -1) taken.add(best);
+  });
+  partial.sort((x, y) => y.length - x.length || x.order - y.order || x.col - y.col);
+  for (const p of partial)
+    if (out[p.key] === null && !taken.has(p.col)) {
+      out[p.key] = p.col;
+      taken.add(p.col);
+    }
+  if (out.serial === null) {
+    const col = serialColumn(headers, rows, taken);
+    if (col !== null) out.serial = col;
   }
   return out;
+}
+
+/** A fleet number as sheets write them: SN1, C12, EX-102. */
+const FLEET_NO = /^[a-z]{1,4}[- ]?\d{1,5}$/i;
+
+/**
+ * The serial column of a sheet whose header doesn't say so (blank, or Google's "Column 4"):
+ * the one column left whose every value looks like a fleet number, each written once.
+ */
+function serialColumn(headers: string[], rows: unknown[][], taken: Set<number>): number | null {
+  const fits = headers.flatMap((h, col) => {
+    if (taken.has(col) || !(h.trim() === '' || /^column \d+$/i.test(h.trim()))) return [];
+    const values = rows.map((r) => r[col]).filter((v) => v !== null && v !== undefined && v !== '');
+    if (values.length < 2 || new Set(values).size !== values.length) return [];
+    return values.every((v) => typeof v === 'string' && FLEET_NO.test(v.trim())) ? [col] : [];
+  });
+  return fits.length === 1 ? fits[0]! : null;
 }
 
 /** The most rows one import takes (bigger sheets: split them). */

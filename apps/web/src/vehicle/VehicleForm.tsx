@@ -321,7 +321,7 @@ export function VehicleForm({
   const f = {
     serial: text('serial', { ...ID, required: true, hint: t('vehicleForm.hint.serial') }),
     vin:
-      category === 'ROAD'
+      category === 'ROAD' && values.type !== 'trailer'
         ? text('vin', {
             ...ID,
             label: t('vehicle.info.vin'),

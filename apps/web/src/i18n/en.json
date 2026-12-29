@@ -1213,7 +1213,7 @@
       "column": "Column {{n}}",
       "example": "e.g. {{value}}",
       "missing": "Match these first: {{fields}}",
-      "vehiclesNote": "Vehicles already in the fleet keep any value this sheet leaves out. New vehicles need a type, manufacturer and model: when the sheet has no column for one, choose “Same for all rows” and type it once. Start codes are never imported.",
+      "vehiclesNote": "Vehicles already in the fleet keep any value this sheet leaves out. New vehicles need a type, manufacturer and model: when the sheet has no column for one, choose “Same for all rows” and type it once. With no model column, the vehicle type as written becomes the model. New places and departments are added to the lists. Start codes are never imported.",
       "vehicleNote": "The vehicle column can hold the serial, the license number or the VIN.",
       "fixed": "Same for all rows…",
       "fixedPlaceholder": "Type it once, e.g. Caterpillar",
@@ -1332,7 +1332,20 @@
       "place": "Where fueled",
       "fueledBy": "Who fueled",
       "fuelType": "Fuel type",
-      "provider": "Fuel provider"
+      "provider": "Fuel provider",
+      "usage": "Km / engine hours",
+      "nextService": "Next service"
+    },
+    "newValues": {
+      "will": "New list values this import will add (you can rename them in Settings):",
+      "did": "New list values added (you can rename them in Settings):",
+      "line": "{{list}}: {{names}}",
+      "list": {
+        "locations": "Places",
+        "departments": "Departments",
+        "fluidTypes": "Fluids",
+        "fuelTypes": "Fuel types"
+      }
     }
   },
   "report": {

@@ -89,7 +89,7 @@ export default function ImportPage() {
     setPreview(null);
     setDone(null);
     if (!s) return;
-    const guess = guessMapping(tg, s.headers);
+    const guess = guessMapping(tg, s.headers, s.rows);
     setMapping(guess);
     setFixed({});
     setSavedMatch(false);
@@ -414,6 +414,7 @@ export default function ImportPage() {
       {preview && (
         <Panel title={t('import.result.previewTitle')} hint={t('import.result.previewHint')}>
           <Counts result={preview} dry />
+          <NewValues result={preview} dry />
           <label className="flex items-center gap-2 text-xs">
             <input
               type="checkbox"
@@ -455,11 +456,40 @@ export default function ImportPage() {
             {t('import.result.done')}
           </p>
           <Counts result={done} />
+          <NewValues result={done} />
           <Button asChild variant="outline" size="sm">
             <Link to="/">{t('import.result.toDashboard')}</Link>
           </Button>
         </Panel>
       )}
+    </div>
+  );
+}
+
+/** Places, departments and fluid or fuel types the sheet adds to the lists in Settings. */
+function NewValues({ result, dry }: { result: ImportResult; dry?: boolean }) {
+  const { t } = useTranslation();
+  const added = result.newValues ?? [];
+  if (!added.length) return null;
+  const lists = ['locations', 'departments', 'fluidTypes', 'fuelTypes'] as const;
+  return (
+    <div className="text-xs" data-testid="import-new-values">
+      <p className="font-medium">{t(dry ? 'import.newValues.will' : 'import.newValues.did')}</p>
+      <ul className="text-muted list-disc ps-5">
+        {lists
+          .filter((l) => added.some((a) => a.list === l))
+          .map((l) => (
+            <li key={l}>
+              {t('import.newValues.line', {
+                list: t(`import.newValues.list.${l}`),
+                names: added
+                  .filter((a) => a.list === l)
+                  .map((a) => a.name)
+                  .join(', '),
+              })}
+            </li>
+          ))}
+      </ul>
     </div>
   );
 }
