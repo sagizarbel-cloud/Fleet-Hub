@@ -18,7 +18,7 @@ const req = (
 ) => app.inject({ method, url, headers: { cookie, origin: ORIGIN }, payload });
 
 async function machine(engineHours: number | null = 1_000) {
-  const serial = `LF-${++seq}`;
+  const serial = `LX-${++seq}`;
   const type = await app.db.vehicleType.findUniqueOrThrow({ where: { code: 'lf_machine' } });
   await app.db.vehicle.create({
     data: { serial, make: 'Test', model: 'Digger', typeId: type.id, engineHours },
@@ -159,7 +159,7 @@ describe('items: own place, condition, purchase and repairs', () => {
     const res = await req('POST', '/api/items', editor, {
       kind: 'hydraulic_breaker',
       name: 'Breaker LF',
-      serial: `LF-AT-${++seq}`,
+      serial: `LX-AT-${++seq}`,
       location: 'lf_store',
       purchaseDate: isoDay(-100),
       purchasePrice: 42_000,
