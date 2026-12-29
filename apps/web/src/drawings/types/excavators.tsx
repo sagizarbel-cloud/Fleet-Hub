@@ -2,6 +2,7 @@ import { box, metres, track, wheel, type Solid } from '../iso';
 import { topView } from '../derive';
 import type { VehicleDrawingSource } from '../model';
 import type { ExcavatorTool } from '@fleet-hub/shared';
+import { TOOL_PLATES } from '../tools';
 
 // A 30-tonne class excavator (overall width about 3.2 m), in metres; +x is the front,
 // +y the side facing the viewer, z up. The arm is out in front with the bucket on the ground.
@@ -12,6 +13,14 @@ import type { ExcavatorTool } from '@fleet-hub/shared';
  */
 function toolSolids(tool: Exclude<ExcavatorTool, 'bucket'>, mid: number, dx = 0): Solid[] {
   const shift = (profile: [number, number][]) => profile.map(([x, z]) => [x + dx, z] as const);
+  if (tool !== 'hammer') {
+    // The 3D model's shapes (2026-12-29), scaled to this drawing's shorter arm.
+    return TOOL_PLATES[tool].map((plate) => ({
+      part: 'bucket' as const,
+      profile: shift(plate.profile.map(([x, z]) => [x + 0.2, z * 0.6] as [number, number])),
+      y: [mid + plate.y[0], mid + plate.y[1]] as const,
+    }));
+  }
   switch (tool) {
     case 'hammer':
       // Hydraulic hammer: a long housing hanging from the stick, a chisel at the bottom.

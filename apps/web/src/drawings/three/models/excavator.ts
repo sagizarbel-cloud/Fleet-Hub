@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ExcavatorTool } from '@fleet-hub/shared';
 import { box, cylinder, extrude, model, ram, wheel, type V2, type V3 } from '../kit';
+import { TOOL_PLATES } from '../../tools';
 
 /**
  * Excavators, in metres (+x front, +y the near side, z up): a 30-tonne class crawler and a
@@ -77,7 +78,22 @@ const move = (pts: V2[], dx: number, dz: number): V2[] => pts.map(([x, z]) => [x
  * curls toward the machine: rounded back away from it, teeth pointing back at the tracks.
  */
 function tool(kind: ExcavatorTool, mid: number, dx: number, dz: number): THREE.Object3D[] {
-  const at = (pts: V2[]) => move(pts, dx, dz);
+  const at = (pts: readonly V2[]) => move([...pts], dx, dz);
+  if (kind === 'auger') {
+    // Round parts: the drive head, the shaft, and the screw's flights as thin discs.
+    return [
+      extrude('bucket', at(TOOL_PLATES.auger[0]!.profile), [mid - 0.22, mid + 0.22]),
+      cylinder('bucket', 'z', [0.05 + dz, 1.02 + dz], [6.3 + dx, mid], 0.07, 16),
+      ...[0.2, 0.4, 0.6, 0.8].map((z) =>
+        cylinder('bucket', 'z', [z + dz, z + 0.04 + dz], [6.3 + dx, mid], 0.27, 24),
+      ),
+    ];
+  }
+  if (kind !== 'bucket' && kind !== 'hammer') {
+    return TOOL_PLATES[kind].map((plate) =>
+      extrude('bucket', at(plate.profile), [mid + plate.y[0], mid + plate.y[1]]),
+    );
+  }
   if (kind === 'hammer') {
     return [
       extrude(
