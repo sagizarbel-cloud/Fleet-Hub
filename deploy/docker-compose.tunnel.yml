@@ -1,0 +1,20 @@
+# Cloudflare Tunnel: the site is reached through Cloudflare, so this server opens no ports to the
+# internet. Add this file to COMPOSE_FILE in deploy/.env and set SITE_ADDRESS and TUNNEL_TOKEN there
+# (see docs/RUNBOOK.md, "Cloudflare Tunnel"). In the Cloudflare dashboard the tunnel's public
+# hostname points at http://caddy:80.
+services:
+  caddy:
+    # Only the tunnel talks to Caddy; nothing is published on the host.
+    ports: !reset []
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in deploy/.env}
+    depends_on:
+      - caddy
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '5' }

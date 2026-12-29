@@ -1,6 +1,7 @@
-# HTTPS for {$DOMAIN}: Caddy gets and renews a Let's Encrypt certificate on its own and redirects
-# HTTP to HTTPS. Ports 80 and 443 must reach this server from the internet.
-{$DOMAIN} {
+# SITE_ADDRESS comes from deploy/.env. Set to the bare domain, Caddy gets and renews a Let's Encrypt
+# certificate on its own (ports 80 and 443 must reach this server). Behind a Cloudflare Tunnel it is
+# http://<domain>: Caddy serves plain HTTP to the tunnel and Cloudflare provides HTTPS.
+{$SITE_ADDRESS} {
 	encode zstd gzip
 
 	header {

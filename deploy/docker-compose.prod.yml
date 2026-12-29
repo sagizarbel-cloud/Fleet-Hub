@@ -50,6 +50,7 @@ services:
       api: { condition: service_healthy }
     environment:
       DOMAIN: ${DOMAIN}
+      SITE_ADDRESS: ${SITE_ADDRESS:-${DOMAIN}}
     ports:
       - '80:80'
       - '443:443'

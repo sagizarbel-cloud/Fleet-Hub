@@ -213,6 +213,11 @@ sudo mkswap /swapfile && sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```
 
-### Ports 80 and 443 can't be opened at all
+### Cloudflare Tunnel (no open ports)
 
-Put Cloudflare Tunnel or Tailscale in front of the server; the app doesn't change. With Cloudflare Tunnel, point the tunnel at `http://localhost:80` and change the first site line of `deploy/Caddyfile` from `{$DOMAIN} {` to `http://{$DOMAIN} {`, so Caddy serves plain HTTP behind the tunnel and Cloudflare provides HTTPS. Keep `DOMAIN` as the bare domain. Ask the app owner before doing this.
+Used when ports 80 and 443 can't (or shouldn't) be opened, e.g. a home server. Cloudflare provides HTTPS; Caddy serves plain HTTP to the tunnel only.
+
+1. In the Cloudflare dashboard: Zero Trust → Networks → Tunnels → Create a tunnel (Cloudflared). Copy its token (never paste it into chat or commit it).
+2. Under the tunnel's Public hostnames, add the domain with service `http://caddy:80`.
+3. In `deploy/.env` set `SITE_ADDRESS=http://<domain>`, `TUNNEL_TOKEN=<token>` and `COMPOSE_FILE=docker-compose.prod.yml:docker-compose.tunnel.yml`. Keep `DOMAIN` as the bare domain.
+4. `docker compose up -d --build`. The `cloudflared` service connects out to Cloudflare; nothing is published on the host.
