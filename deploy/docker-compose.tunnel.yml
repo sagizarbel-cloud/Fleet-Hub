@@ -1,0 +1,52 @@
+# Added on top of docker-compose.prod.yml for a server without open ports: a Cloudflare Tunnel
+# brings visitors in, and all data sits in folders under DATA_DIR. deploy/init-env.sh --tunnel
+# sets both files up in COMPOSE_FILE. Needs Compose 2.24 or newer.
+services:
+  postgres:
+    volumes: !override
+      # create_host_path: false - if the data disk isn't mounted, refuse to start rather than
+      # start an empty database on the system disk.
+      - { type: bind, source: '${DATA_DIR:?}/pgdata', target: /var/lib/postgresql/data, bind: { create_host_path: false } }
+
+  api:
+    volumes: !override
+      - { type: bind, source: '${DATA_DIR:?}/uploads', target: /data/uploads, bind: { create_host_path: false } }
+
+  caddy:
+    ports: !reset []
+    volumes:
+      - ./Caddyfile.tunnel:/etc/caddy/Caddyfile:ro
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [caddy]
+    logging: &logging
+      driver: json-file
+      options: { max-size: 10m, max-file: '5' }
+
+  # Nightly backups, and snapshots on demand (deploy/backup/backup.sh).
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    init: true
+    depends_on:
+      postgres: { condition: service_healthy }
+    entrypoint: ['bash', '/backup.sh']
+    command: ['loop']
+    environment:
+      PGHOST: postgres
+      PGUSER: fleethub
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      TZ: ${TZ:-Asia/Jerusalem}
+      BACKUP_AT: ${BACKUP_AT:-02:30}
+      KEEP_NIGHTLY: ${KEEP_NIGHTLY:-14}
+      KEEP_SNAPSHOTS: ${KEEP_SNAPSHOTS:-30}
+    volumes:
+      - ./backup/backup.sh:/backup.sh:ro
+      # The whole folder as one mount, so unchanged photos are hard links instead of copies.
+      - { type: bind, source: '${DATA_DIR:?}', target: /data, bind: { create_host_path: false } }
+    logging: *logging

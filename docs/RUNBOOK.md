@@ -14,7 +14,7 @@ Three Docker containers, defined in `deploy/docker-compose.prod.yml`:
 
 Only `caddy` is reachable from outside (ports 80 and 443). Settings and secrets live in `deploy/.env`, which is never committed.
 
-**The data lives in the `pgdata` and `uploads` volumes. Never run `docker compose down -v`, `docker volume rm` or `docker system prune --volumes` on this server.** Automated backups come in Phase 10; until then see [Manual backup](#manual-backup).
+**The data lives in the `pgdata` and `uploads` volumes. Never run `docker compose down -v`, `docker volume rm` or `docker system prune --volumes` on this server.** The tunnel install [backs up every night](#automatic-backups-tunnel-install); otherwise see [Manual backup](#manual-backup).
 
 ## Requirements
 
@@ -135,6 +135,30 @@ SMOKE_EMAIL=admin@example.com SMOKE_PASSWORD='…' deploy/smoke.sh fleet.example
 
 Finally, open the site on a phone using mobile data (not the office Wi-Fi) to confirm it is reachable from outside.
 
+## Install behind a Cloudflare Tunnel
+
+For a server at home or behind a router: visitors reach Cloudflare, and the `cloudflared` container connects out to it. No open ports, no public IP and no certificate on the server. Cloudflare decrypts the traffic on the way through. The domain must be on Cloudflare's name servers.
+
+1. Install Docker (step 1; Compose 2.24 or newer) and get the code (step 2). Skip the firewall commands.
+2. `deploy/init-env.sh fleet.example.com --tunnel /srv/data/fleet-hub` writes `deploy/.env` and makes the folder for all data: `pgdata`, `uploads` and `backups`. If that disk isn't mounted, the containers refuse to start instead of starting an empty site.
+3. In Cloudflare: **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**. Add a public hostname for the domain with the service `http://caddy:80`, and a second one for `www`. Put the tunnel's token in `deploy/.env` as `TUNNEL_TOKEN=…`. It is a secret.
+4. Continue with step 4, step 5 and the smoke test.
+
+To move to another server, run the same tunnel token there and stop it here. The address stays the same.
+
+### Automatic backups (tunnel install)
+
+The `backup` container saves the database and uploads every night at 02:30 (`BACKUP_AT`) in `DATA_DIR/backups`, and keeps 14 nights. If the server was off, it catches up when it starts. These are on the same disk as the data, so copy them to another machine as well, along with `deploy/.env`.
+
+| Task | Command (from `deploy/`) |
+| --- | --- |
+| Take a snapshot now | `docker compose exec backup bash /backup.sh snapshot before-update` |
+| List backups | `docker compose exec backup bash /backup.sh list` |
+| Put one back | `docker compose exec backup bash /backup.sh restore <name>`, then `docker compose restart api` |
+| Did last night's run work? | `docker compose logs --since 24h backup` |
+
+A restore first checks the backup and snapshots the current data, so it can be undone by restoring that snapshot.
+
 ## Everyday operations
 
 Run from `/opt/fleet-hub/deploy`.
@@ -177,7 +201,7 @@ Migrations only move forward, so a rollback keeps the newer database tables. Go 
 
 ### Manual backup
 
-Until Phase 10 sets up automated backups, copy the database and the uploads before risky work (e.g. an update):
+Without the `backup` container of the tunnel install, copy the database and the uploads before risky work (e.g. an update):
 
 ```sh
 cd /opt/fleet-hub/deploy
@@ -215,4 +239,4 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 ### Ports 80 and 443 can't be opened at all
 
-Put Cloudflare Tunnel or Tailscale in front of the server; the app doesn't change. With Cloudflare Tunnel, point the tunnel at `http://localhost:80` and change the first site line of `deploy/Caddyfile` from `{$DOMAIN} {` to `http://{$DOMAIN} {`, so Caddy serves plain HTTP behind the tunnel and Cloudflare provides HTTPS. Keep `DOMAIN` as the bare domain. Ask the app owner before doing this.
+Use a Cloudflare Tunnel instead: see [Install behind a Cloudflare Tunnel](#install-behind-a-cloudflare-tunnel).

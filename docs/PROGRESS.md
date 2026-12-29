@@ -9,6 +9,11 @@
 
 <!-- One entry per finished phase: date, what shipped, anything deferred. Newest first. -->
 
+### Home server install, part 1 — 2026-12-29
+
+- Sagi's home server is the Fleet Hub server for now, at fleet-hub-tfi.com through a Cloudflare Tunnel. `deploy/docker-compose.tunnel.yml` adds the tunnel, keeps all data under `DATA_DIR`, and backs up nightly with a checked, undoable restore (`deploy/backup/backup.sh`).
+- Next: password check and automatic snapshots before bulk changes in the app, then the laptop export and comparison. Still open: a backup copy off the server.
+
 ### Transport log — 2026-12-29
 
 - Sagi's ask: a transport log for every vehicle and tool, kept in each one's history but on a tab of its own. New "Transport log" tab (`/transports`): every transport of vehicles and tools in one list, with search, filters (vehicles or tools, vehicle, place, dates), totals (count, cost, km), add, edit, delete with Undo, and files.
