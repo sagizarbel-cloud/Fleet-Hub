@@ -31,6 +31,21 @@ try {
   Step '1/5  Copying the site'
   if ((Resolve-Path -LiteralPath $here).Path.TrimEnd('\') -ieq $FH.TrimEnd('\')) { throw 'Run the install from the downloaded files, not from the installed folder.' }
   if (Test-Path -LiteralPath $Node) { Stop-Site; Stop-Database }
+  if (-not $fresh) {
+    # An update: save a copy of all data first (2026-12-29), so nothing can be lost even if the
+    # update goes wrong. It goes with the other backups, in Documents\Fleet Hub backups.
+    $folder = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Fleet Hub backups'
+    New-Item -ItemType Directory -Force -Path $folder | Out-Null
+    $zip = Join-Path $folder ('fleethub-before-update-' + (Get-Date -Format 'yyyy-MM-dd-HHmm') + '.zip')
+    Write-Host "  Saving a copy of your data first: $zip"
+    $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+    Push-Location $Data
+    try {
+      $items = @('pgdata', 'uploads', 'fleethub.env') | Where-Object { Test-Path -LiteralPath (Join-Path $Data $_) }
+      $code = Invoke-Hidden $tar (@('-a', '-c', '-f', $zip) + $items) 1800
+    } finally { Pop-Location }
+    if ($code -ne 0) { throw 'Saving a copy of the data before the update failed, so nothing was changed. Free some disk space and run the install again.' }
+  }
   New-Item -ItemType Directory -Force -Path $FH | Out-Null
   foreach ($part in 'app', 'runtime', 'tools') {
     $target = Join-Path $FH $part

@@ -9,6 +9,17 @@
 
 <!-- One entry per finished phase: date, what shipped, anything deferred. Newest first. -->
 
+### Laptop fixes from the fleet manager — 2026-12-29
+
+- Tzahi's list from the Windows laptop (via Sagi, 2026-12-29). All database changes are additive (migration `20261229094947_laptop_fixes`, checked by migrating a filled database: every row kept), and the Windows installer now saves a copy of all data before an update replaces anything.
+- Vehicle documents (licence, insurance, inspector, purchase, warranty, manual, other) as a record card with number, issue and expiry dates and files.
+- Equipment items: a place of their own (a yard or depot) when not on a vehicle, condition, purchase date, price and vendor, notes, purchase papers, and a repair history per item (date, what was done, by whom, cost, files, Undo).
+- Engine hours: "Update hours" on the fleet page updates readings without opening the vehicle form; every change (form, quick update, import, a record with a reading) is kept in a history with date and who (`UsageReading`), and lower readings need a confirmed correction.
+- Fluid additions take an optional reading (hours or km) and who did it.
+- Six more excavator tools (ditch bucket, ripper, grapple, crusher, compactor, auger), drawn on the 3D and 2D excavators.
+- Fleet table column "Left to service" (next service − current): orange at 100 h / 1,000 km or less, red at 50 h / 500 km or less.
+- Tests: api `laptop-fixes.test.ts`, web `fleet/table/model.test.ts`.
+
 ### Windows laptop install, CSV import — 2026-11-25
 
 - Sagi (2026-11-25): run the site on the Windows laptop that holds the vehicle records until the company server is ready, then import those records. `pnpm package:windows` builds one zip with Node, PostgreSQL 16 and the site; it installs per user (no admin, internet or Docker), with Fleet Hub / Stop / Back up shortcuts, start at sign-in and data in `%LOCALAPPDATA%\FleetHub\data`. See `docs/WINDOWS.md`. The api serves the web build itself when `WEB_DIR` is set (no Caddy on the laptop).
@@ -258,6 +269,10 @@ Round 3 (Sagi, 2026-11-05):
 ## Later
 
 <!-- Ideas and out-of-scope findings, to revisit after Phase 9. -->
+
+- Phone version for Tzahi synced with the laptop: waits for the server (Sagi, 2026-12-29)
+- Photo-style vehicles keep their photo when a tool is set (only the drawings change); live engine hours from the ingest are not added to the hours history
+- e2e `i18n-audit` (Hebrew, /settings/import) flags the "txt" file type word, from the CSV import
 
 - Windows laptop: moving its data to the server needs a `pg_dump` (the bundled PostgreSQL has no client tools); opening the laptop's site from other devices on the office network (firewall rule, non-secure cookies over plain http); old .xls files in the import (save as .xlsx or CSV for now)
 

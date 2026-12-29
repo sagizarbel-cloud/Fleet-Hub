@@ -30,7 +30,9 @@ The zip holds `Fleet Hub setup/`: `Install Fleet Hub.cmd`, `Read me.txt` and
    **Stop Fleet Hub** and **Back up Fleet Hub**.
 
 Installing a newer zip the same way replaces the site and keeps every bit of data; database
-migrations run on each start (forward only).
+migrations run on each start (forward only, additive). Before an update replaces anything, the
+installer saves a copy of all data to `Documents\Fleet Hub backups\fleethub-before-update-<time>.zip`
+(restore it with `tools\restore.ps1` if ever needed).
 
 If the Microsoft Visual C++ Runtime is missing (rare: most PCs have it), the installer opens
 Microsoft's `vc_redist.x64.exe` download and stops; run that, then the installer again.
