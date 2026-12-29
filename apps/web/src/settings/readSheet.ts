@@ -19,6 +19,11 @@ export interface SheetData {
   headerChoices: number[];
   /** Every non-empty row by its sheet row number, to read the sheet again from another header row. */
   cells: Map<number, Cell[]>;
+  /**
+   * Set on a sheet rebuilt from one kept in blocks (see `fromBlocks`): each row's first row in
+   * the original sheet, for the row numbers the results show.
+   */
+  sourceRows?: number[];
 }
 
 const HEADER_SEARCH = 10;
@@ -206,4 +211,87 @@ export async function readTableFile(file: {
 }): Promise<SheetData[]> {
   const data = await file.arrayBuffer();
   return TEXT_FILE.test(file.name) ? readCsv(data, file.name) : readWorkbook(data);
+}
+
+/** A fleet number at the start of a header: "SN1 - שופל" is SN1. */
+const LEADING_FLEET_NO = /^([A-Za-z]{1,4}[- ]?\d{1,5})(?:\s*[-–:]\s*|\s+|$)/;
+
+/**
+ * Some sheets keep a log in blocks: one column per vehicle, headed by its number, and a
+ * label column naming each row of a block ("סוג טיפול", "תאריך טיפול", "שע״מ"…), the same
+ * labels again for the next entry. This turns such a sheet into one row per entry and
+ * vehicle, with the labels as headers, or returns null when the sheet isn't laid out so.
+ * `vehicleHeader` names the new vehicle column (in the screen's language).
+ */
+export function fromBlocks(sheet: SheetData, vehicleHeader: string): SheetData | null {
+  const { cells, headerRow } = sheet;
+  const head = cells.get(headerRow) ?? [];
+  const numbers = [...cells.keys()].filter((n) => n > headerRow).sort((a, b) => a - b);
+  if (numbers.length < 2) return null;
+  const last = numbers.at(-1)!;
+  const width = Math.max(head.length, ...numbers.map((n) => cells.get(n)!.length));
+  // The label column: text that repeats in the same order, block after block.
+  for (let labelCol = 0; labelCol < Math.min(width, 4); labelCol++) {
+    const labels: string[] = [];
+    let start = -1;
+    for (let n = headerRow + 1; n <= last; n++) {
+      const v = cells.get(n)?.[labelCol];
+      if (typeof v !== 'string') continue;
+      if (start === -1) start = n;
+      if (labels.includes(v)) break;
+      labels.push(v);
+    }
+    if (labels.length < 2 || start === -1) continue;
+    const size = labels.length;
+    // Every block must repeat the labels row for row.
+    const blocks: number[] = [];
+    let ok = true;
+    for (let b = start; b <= last; b += size) {
+      const fits = labels.every((l, i) => {
+        const v = cells.get(b + i)?.[labelCol];
+        return v === l || ((v === null || v === undefined) && b + i > last);
+      });
+      if (!fits) {
+        ok = false;
+        break;
+      }
+      blocks.push(b);
+    }
+    if (!ok || blocks.length < 2) continue;
+    const vehicleCols = head.flatMap((h, c) =>
+      c > labelCol && typeof h === 'string' && LEADING_FLEET_NO.test(h.trim()) ? [c] : [],
+    );
+    if (vehicleCols.length < 2) continue;
+    // A block's name, if the column before the labels has one ("טיפול 3").
+    const nameCol = labelCol > 0 ? labelCol - 1 : null;
+    const nameHeader = nameCol === null ? null : head[nameCol];
+    const headers = [
+      vehicleHeader,
+      ...(nameCol === null ? [] : [typeof nameHeader === 'string' ? nameHeader : '']),
+      ...labels,
+    ];
+    const rows: Cell[][] = [];
+    const sourceRows: number[] = [];
+    for (const b of blocks)
+      for (const c of vehicleCols) {
+        const values = labels.map((_, i) => cells.get(b + i)?.[c] ?? null);
+        if (values.every((v) => v === null)) continue;
+        const serial = LEADING_FLEET_NO.exec(String(head[c]).trim())![1]!;
+        const name = nameCol === null ? [] : [cells.get(b)?.[nameCol] ?? null];
+        rows.push([serial, ...name, ...values]);
+        sourceRows.push(b);
+      }
+    if (!rows.length) return null;
+    return {
+      name: sheet.name,
+      headerRow: 1,
+      headers,
+      rows: rows.slice(0, IMPORT_MAX_ROWS),
+      cut: Math.max(0, rows.length - IMPORT_MAX_ROWS),
+      headerChoices: [],
+      cells: new Map(),
+      sourceRows,
+    };
+  }
+  return null;
 }

@@ -1192,7 +1192,10 @@
       "cut": "Only the first {{max}} rows are imported; {{cut}} more are left out.",
       "empty": "This sheet has no rows under its headers.",
       "headerRow": "Headers are on",
-      "headerOption": "Row {{n}}: {{text}}"
+      "headerOption": "Row {{n}}: {{text}}",
+      "blocksOption": "{{name}}: one row per entry and vehicle ({{rows}} rows)",
+      "blocksVehicle": "Vehicle",
+      "blocksNote": "This sheet keeps one column per vehicle, so it is read as one row for each entry and vehicle. Row numbers point to the first row of each entry in the sheet."
     },
     "target": {
       "vehicles": "Vehicles",
@@ -1334,7 +1337,8 @@
       "fuelType": "Fuel type",
       "provider": "Fuel provider",
       "usage": "Km / engine hours",
-      "nextService": "Next service"
+      "nextService": "Next service",
+      "details": "What was done / replaced"
     },
     "newValues": {
       "will": "New list values this import will add (you can rename them in Settings):",
