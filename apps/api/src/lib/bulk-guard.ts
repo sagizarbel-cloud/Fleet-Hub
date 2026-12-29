@@ -38,6 +38,8 @@ export interface BulkGuard {
   snapshot(reason: string, by: string): Promise<string>;
   /** Puts a backup back. What was there is snapshotted first; that snapshot's name is returned. */
   restore(name: string, by: string): Promise<string>;
+  /** Runs a change to the whole fleet with every other write refused meanwhile. */
+  alone<T>(change: () => Promise<T>): Promise<T>;
 }
 
 declare module 'fastify' {
@@ -108,10 +110,18 @@ export const bulkGuardPlugin = fp<{
 
     snapshot: (reason, by) => ask('snapshot', reason, by),
 
-    async restore(name, by) {
+    async alone(change) {
       if (restoring) throw new HttpError(503, 'restoring');
       restoring = true;
       try {
+        return await change();
+      } finally {
+        restoring = false;
+      }
+    },
+
+    restore: (name, by) =>
+      guard.alone(async () => {
         const undo = await ask('restore', name, by);
         // The old connections were closed by the swap. An older backup also lacks the newest
         // tables, so bring it up to date as a start does.
@@ -121,10 +131,7 @@ export const bulkGuardPlugin = fp<{
         });
         await app.db.$connect();
         return undo;
-      } finally {
-        restoring = false;
-      }
-    },
+      }),
   };
   app.decorate('bulk', guard);
 });

@@ -34,10 +34,13 @@ export function cleanFileName(name: string) {
   return (clean || 'file').slice(0, 200);
 }
 
-/** Resolves a stored relative path inside the upload folder, refusing anything that escapes it. */
+/**
+ * Resolves a stored relative path inside the upload folder, refusing anything that escapes it.
+ * Paths are kept with forward slashes; Windows installs up to 2026-12 saved backslashes.
+ */
 export function resolveStored(root: string, rel: string) {
   const base = path.resolve(root);
-  const full = path.resolve(base, rel);
+  const full = path.resolve(base, rel.replaceAll('\\', '/'));
   if (!full.startsWith(base + path.sep)) throw new HttpError(404, 'not_found');
   return full;
 }
@@ -47,13 +50,13 @@ export async function storeUpload(root: string, buf: Buffer) {
   const type = sniff(buf);
   if (!type) throw new HttpError(415, 'unsupported_type');
   const now = new Date();
-  const dir = path.join(
+  const dir = path.posix.join(
     String(now.getUTCFullYear()),
     String(now.getUTCMonth() + 1).padStart(2, '0'),
   );
   await mkdir(path.join(path.resolve(root), dir), { recursive: true });
   const name = randomBytes(16).toString('hex');
-  const storagePath = path.join(dir, `${name}.${type.ext}`);
+  const storagePath = path.posix.join(dir, `${name}.${type.ext}`);
   await writeFile(resolveStored(root, storagePath), buf, { flag: 'wx' });
 
   let thumbPath: string | null = null;
@@ -64,7 +67,7 @@ export async function storeUpload(root: string, buf: Buffer) {
         .resize(320, 320, { fit: 'inside', withoutEnlargement: true })
         .webp({ quality: 70 })
         .toBuffer();
-      thumbPath = path.join(dir, `${name}.thumb.webp`);
+      thumbPath = path.posix.join(dir, `${name}.thumb.webp`);
       await writeFile(resolveStored(root, thumbPath), thumb, { flag: 'wx' });
     } catch {
       // A photo sharp can't read is still stored; it just has no thumbnail.
@@ -86,7 +89,7 @@ const PHOTO_MAX_PX = 1600;
  */
 export async function storePicture(root: string, buf: Buffer, allowSvg: boolean) {
   const now = new Date();
-  const dir = path.join(
+  const dir = path.posix.join(
     String(now.getUTCFullYear()),
     String(now.getUTCMonth() + 1).padStart(2, '0'),
   );
@@ -97,7 +100,7 @@ export async function storePicture(root: string, buf: Buffer, allowSvg: boolean)
     const clean = sanitizeSvg(buf.toString('utf8'));
     if (!clean) throw new HttpError(415, 'unsupported_type');
     const out = Buffer.from(clean, 'utf8');
-    const storagePath = path.join(dir, `${name}.svg`);
+    const storagePath = path.posix.join(dir, `${name}.svg`);
     await writeFile(resolveStored(root, storagePath), out, { flag: 'wx' });
     return { mimeType: 'image/svg+xml', storagePath, thumbPath: null, sizeBytes: out.length };
   }
@@ -121,8 +124,8 @@ export async function storePicture(root: string, buf: Buffer, allowSvg: boolean)
   } catch {
     throw new HttpError(415, 'unreadable_image');
   }
-  const storagePath = path.join(dir, `${name}.webp`);
-  const thumbPath = path.join(dir, `${name}.thumb.webp`);
+  const storagePath = path.posix.join(dir, `${name}.webp`);
+  const thumbPath = path.posix.join(dir, `${name}.thumb.webp`);
   await writeFile(resolveStored(root, storagePath), photo, { flag: 'wx' });
   await writeFile(resolveStored(root, thumbPath), thumb, { flag: 'wx' });
   return { mimeType: 'image/webp', storagePath, thumbPath, sizeBytes: photo.length };

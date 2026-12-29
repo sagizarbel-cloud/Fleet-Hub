@@ -4,12 +4,14 @@ import type {
   ImportAction,
   ImportBody,
   ImportTarget,
+  LaptopCopyState,
   LookupBody,
   LookupKind,
   Role,
   UserBody,
 } from '@fleet-hub/shared';
-import { api } from '@/lib/api';
+import { LAPTOP_COPY_PART } from '@fleet-hub/shared';
+import { api, ApiError } from '@/lib/api';
 
 const enc = encodeURIComponent;
 
@@ -218,4 +220,72 @@ export const useRestoreBackup = () =>
   useMutation({
     mutationFn: ({ name, password }: { name: string; password: string }) =>
       api<{ ok: true }>(`/backups/${enc(name)}/restore`, { method: 'POST', json: { password } }),
+  });
+
+// ---------- The laptop's data ----------
+
+const LAPTOP_COPY = ['laptop-copy'] as const;
+
+export const useLaptopCopy = () =>
+  useQuery({
+    queryKey: LAPTOP_COPY,
+    queryFn: () => api<LaptopCopyState>('/laptop-copy'),
+    // Comparing reads the whole fleet; the page asks again when it is opened.
+    refetchOnWindowFocus: false,
+  });
+
+/** Saves everything on this install as one file in the browser's downloads. */
+export const useExportLaptopCopy = () =>
+  useMutation({
+    mutationFn: async (codesPassword: string | undefined) => {
+      const res = await fetch('/api/laptop-copy/export', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ codesPassword }),
+      });
+      if (!res.ok) throw new ApiError(res.status, 'export_failed');
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `fleet-hub-${new Date().toLocaleDateString('en-CA')}.fleethub`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    },
+  });
+
+/** Sends the file in parts, since Cloudflare takes at most 100 MB in one request. */
+export function useUploadLaptopCopy(onPercent: (percent: number) => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (file: File) => {
+      if (!file.size) throw new ApiError(400, 'not_a_copy');
+      for (let offset = 0; offset < file.size; offset += LAPTOP_COPY_PART) {
+        const part = file.slice(offset, offset + LAPTOP_COPY_PART);
+        const last = offset + part.size >= file.size;
+        if (last) onPercent(100);
+        await api(`/laptop-copy/upload?offset=${offset}&size=${file.size}`, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/octet-stream' },
+          body: part,
+        });
+        if (!last) onPercent(Math.min(99, Math.round(((offset + part.size) / file.size) * 100)));
+      }
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: LAPTOP_COPY }),
+  });
+}
+
+export function useDiscardLaptopCopy() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>('/laptop-copy', { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: LAPTOP_COPY }),
+  });
+}
+
+export const useApplyLaptopCopy = () =>
+  useMutation({
+    mutationFn: (json: { password: string; codesPassword?: string; copyId: string }) =>
+      api<{ ok: true }>('/laptop-copy/apply', { method: 'POST', json }),
   });

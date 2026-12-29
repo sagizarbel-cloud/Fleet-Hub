@@ -35,6 +35,16 @@
 - Database: additive only (migration `20261229140020_transport_log`: one new table and one new timeline event type), checked by migrating a seeded database with every row kept.
 - Tests: api `transports.test.ts`, e2e `transports.spec.ts`; the Hebrew audit and overflow checks include the new tab. Fixed two older test clashes (a duplicated test serial prefix, and "txt"/"CSV" as allowed words on the import page).
 
+### Moving the laptop's data to the server — 2026-12-29
+
+- Sagi's ask: Tzahi compares the laptop's data with the Excel import on the server and picks which one stays; nothing is replaced without a data owner's password and a way back.
+- Settings → Laptop data. On the laptop it saves everything as one `.fleethub` file; on the server it takes that file, keeps it apart from the live data, and shows totals, differing details and records per vehicle, and tools only one side has. A data owner then keeps the server's data (the copy is dropped) or uses the laptop's (their password, a `before-laptop` snapshot, then all fleet tables and files are swapped in one step).
+- The server's accounts, sign-ins, saved views and audit log stay. People are matched by email; someone only the laptop knows is added turned off, so their name stays on their records.
+- Start codes are locked in the file with a password typed on the laptop, and locked again with the server's key. No `pg_dump` is needed on Windows: rows travel as the database's own JSON. Both installs must be on the same version (newest migration).
+- Files saved on Windows had backslashes in their stored paths; new ones use forward slashes and both read on either system.
+- Hebrew counts of two fell back to English in the backups list (Hebrew has a separate plural for two): it now reads "Files: 2".
+- Tests: api `laptop-copy.test.ts`. A new table must be listed as moving or staying in `lib/laptop-file.ts`; the test fails until it is.
+
 ### Laptop fixes from the fleet manager — 2026-12-29
 
 - Tzahi's list from the Windows laptop (via Sagi, 2026-12-29). All database changes are additive (migration `20261229094947_laptop_fixes`, checked by migrating a filled database: every row kept), and the Windows installer now saves a copy of all data before an update replaces anything.
@@ -309,7 +319,7 @@ Round 3 (Sagi, 2026-11-05):
 - Photo-style vehicles keep their photo when a tool is set (only the drawings change); live engine hours from the ingest are not added to the hours history
 
 - Import, from the real fleet sheet (2026-12-29): the engine-hours log as its own target (with the hours history); fluids' hours and "done by" columns; malfunction category and handler; the transposed technical spec tab; the vehicle × item checklist tab; consumables as receipts; extra columns (fuel code, fuel card, status, readiness) into admin extra fields; a car type for SUVs such as a Tiguan
-- Windows laptop: moving its data to the server needs a `pg_dump` (the bundled PostgreSQL has no client tools); opening the laptop's site from other devices on the office network (firewall rule, non-secure cookies over plain http); old .xls files in the import (save as .xlsx or CSV for now)
+- Windows laptop: opening the laptop's site from other devices on the office network (firewall rule, non-secure cookies over plain http); old .xls files in the import (save as .xlsx or CSV for now)
 
 - Current fuel: a tank size per vehicle (litres ↔ percent when only one is sent); a fill-up record setting the level to full; a low-fuel alert or timeline entry when a live level crosses 20%; a fuel level chart from the reading history; more live values (location) through the same ingest (engine hours done 2026-11-22)
 

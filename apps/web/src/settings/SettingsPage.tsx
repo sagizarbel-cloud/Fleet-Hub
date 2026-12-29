@@ -5,6 +5,7 @@ import {
   ArchiveRestore,
   Asterisk,
   FileSpreadsheet,
+  Laptop,
   ListChecks,
   Printer,
   Radio,
@@ -25,6 +26,7 @@ import { WiggleTypes } from './WiggleTypes';
 import { ReportLogo } from './ReportLogo';
 import { UsersAdmin } from './UsersAdmin';
 import { BackupsAdmin } from './BackupsAdmin';
+import { LaptopCopy } from './LaptopCopy';
 import { ConnectionsAdmin } from './ConnectionsAdmin';
 import { SETTINGS_PATHS, SETTINGS_SECTIONS, type SettingsSection } from './paths';
 
@@ -42,6 +44,7 @@ const ICONS: Record<SettingsSection, LucideIcon> = {
   users: Users,
   import: FileSpreadsheet,
   backups: ArchiveRestore,
+  move: Laptop,
   live: Radio,
 };
 const SECTIONS = Object.fromEntries(
@@ -107,6 +110,7 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
         {section === 'report' && <ReportLogo />}
         {section === 'users' && <UsersAdmin />}
         {section === 'backups' && <BackupsAdmin />}
+        {section === 'move' && <LaptopCopy />}
         {section === 'live' && <ConnectionsAdmin />}
         {section === 'import' && (
           <Suspense fallback={<SettingsSkeleton />}>
