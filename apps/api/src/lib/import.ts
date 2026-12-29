@@ -64,7 +64,11 @@ export function readDate(v: Cell): Date | null {
  */
 export function readNumber(v: Cell): number | null {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
-  const m = /^[^\d.-]*(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)[^\d]*$/.exec(String(v).trim());
+  const s = String(v).trim();
+  // Or a number with a remark after it: "32895 נכון ל-16/12" is 32895.
+  const m =
+    /^[^\d.-]*(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)[^\d]*$/.exec(s) ??
+    /^(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s+[^\d\s]/.exec(s);
   return m ? Number(m[1]!.replace(/,/g, '')) : null;
 }
 
@@ -113,6 +117,10 @@ const CHOICES: Record<string, Record<string, string[]>> = {
       'טופל',
       'טופלה',
       'בוצע',
+      'הושלם',
+      'הושלמה',
+      'נסגר',
+      'נסגרה',
     ],
   },
   inspectionKind: {
@@ -185,19 +193,126 @@ function readChoice(set: string, v: Cell): string | null {
 }
 
 type ListName = 'vehicleTypes' | 'departments' | 'locations' | 'fluidTypes' | 'fuelTypes';
-type Lists = Record<ListName, { code: string; nameEn: string; nameHe: string }[]>;
+type ListEntry = { code: string; nameEn: string; nameHe: string; usageUnit?: string };
+type Lists = Record<ListName, ListEntry[]>;
+
+/**
+ * Words fleet sheets use for the base vehicle types: trade slang ("באגר") and the pickup
+ * models people write in the type column ("היילקס").
+ */
+const TYPE_WORDS: Record<string, string[]> = {
+  tracked_excavator: ['באגר', 'מחפר', 'excavator', 'digger'],
+  wheel_loader: ['loader', 'מעמיס', 'שופל אופני'],
+  pickup: [
+    'pickup',
+    'pick up',
+    'טנדר',
+    'היילקס',
+    'hilux',
+    'מוסו',
+    'musso',
+    'סילברדו',
+    'silverado',
+    'דימקס',
+    'd max',
+    'ריינג׳ר',
+    'ranger',
+    'נבארה',
+    'navara',
+    'טריטון',
+    'triton',
+  ],
+  trailer: ['נגרר', 'עגלה', 'trailer'],
+  truck: ['משאית', 'truck'],
+  forklift: ['מלגזה', 'forklift'],
+  skid_steer: ['בובקט', 'bobcat'],
+};
+
+/** Makes of the pickup models people write in the type column. */
+const MODEL_MAKES: [string[], string][] = [
+  [['היילקס', 'hilux'], 'Toyota'],
+  [['מוסו', 'musso'], 'KGM SsangYong'],
+  [['סילברדו', 'silverado'], 'Chevrolet'],
+  [['דימקס', 'd max'], 'Isuzu'],
+  [['ריינג׳ר', 'ranger'], 'Ford'],
+  [['נבארה', 'navara'], 'Nissan'],
+  [['טריטון', 'triton'], 'Mitsubishi'],
+];
+
+/**
+ * Lists a sheet may bring new values to (Sagi, 2026-11-23: places can be typed in): a value
+ * not found is added. Vehicle types are never added, since each has its own drawing.
+ */
+const ADDABLE: ListName[] = ['departments', 'locations', 'fluidTypes', 'fuelTypes'];
 
 /**
  * A settings list value, by its code or its English or Hebrew name, compared loosely
- * ("אתר א'" is "אתר א׳"); else the one value whose name the cell holds.
+ * ("אתר א'" is "אתר א׳"); else the one value whose name the cell holds, or the one value
+ * whose name holds the cell ("הידראולי" is "שמן הידראולי").
  */
 function readList(lists: Lists, list: ListName, v: Cell): string | null {
   const s = loose(v);
   const options = lists[list].map(
-    (o) => [o.code, [loose(o.code), loose(o.nameEn), loose(o.nameHe)]] as [string, string[]],
+    (o) =>
+      [
+        o.code,
+        [
+          loose(o.code),
+          loose(o.nameEn),
+          loose(o.nameHe),
+          ...(list === 'vehicleTypes' ? (TYPE_WORDS[o.code] ?? []).map(loose) : []),
+        ],
+      ] as [string, string[]],
   );
-  return options.find(([, names]) => names.includes(s))?.[0] ?? containing(s, options);
+  const exact = options.find(([, names]) => names.includes(s))?.[0] ?? null;
+  // Places and departments match exactly: "עזה 76" is a new place, not "עזה" (it gets added).
+  if (exact || list === 'locations' || list === 'departments') return exact;
+  const found = containing(s, options);
+  if (found || s.length < 3) return found;
+  const holding = options.filter(([, names]) => names.some((n) => n.includes(s)));
+  return holding.length === 1 ? holding[0]![0] : null;
 }
+
+/** Adds a value a sheet names to a settings list, for the rest of this import too. */
+async function addListValue(tx: Tx, lists: Lists, list: ListName, name: string) {
+  const model = {
+    departments: tx.department,
+    locations: tx.location,
+    fluidTypes: tx.fluidType,
+    fuelTypes: tx.fuelType,
+  }[list as Exclude<ListName, 'vehicleTypes'>] as unknown as {
+    findMany(a: object): Promise<{ code: string }[]>;
+    aggregate(a: object): Promise<{ _max: { sortOrder: number | null } }>;
+    create(a: object): Promise<unknown>;
+  };
+  const prefix = { departments: 'dept', locations: 'loc', fluidTypes: 'fluid', fuelTypes: 'fuel' }[
+    list as Exclude<ListName, 'vehicleTypes'>
+  ];
+  const slug =
+    name
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^[^a-z]+/, '')
+      .replace(/_+$/, '')
+      .slice(0, 32) || prefix;
+  const taken = new Set(
+    (await model.findMany({ where: { code: { startsWith: slug } }, select: { code: true } })).map(
+      (r) => r.code,
+    ),
+  );
+  let code = slug;
+  for (let n = 2; taken.has(code) || code === prefix; n++) code = `${slug}_${n}`;
+  const last = await model.aggregate({ _max: { sortOrder: true } });
+  await model.create({
+    data: { code, nameEn: name, nameHe: name, sortOrder: (last._max.sortOrder ?? 0) + 1 },
+  });
+  lists[list].push({ code, nameEn: name, nameHe: name });
+  return code;
+}
+
+/** Cells that say "none" ("ללא", "-"): blank, for every field but free text. */
+const NONE = new Set(['-', '--', '—', 'ללא', 'אין', 'none', 'n/a', 'na']);
 
 const LIST_OF: Record<string, ListName> = {
   type: 'vehicleTypes',
@@ -214,15 +329,21 @@ const CHOICE_OF: Partial<Record<ImportTarget, Record<string, string>>> = {
   equipment: { kind: 'itemKind' },
 };
 
-/** One sheet row as typed field values, with an error for each cell that can't be read. */
+/**
+ * One sheet row as typed field values, with an error for each cell that can't be read. List
+ * values the sheet brings that the lists lack go into `added`, to be added if the row is fine.
+ */
 function readRow(target: ImportTarget, lists: Lists, body: ImportBody, cells: Cell[]) {
   const values: Values = {};
   const errors: RowResult['errors'] = [];
+  const added: { field: string; list: ListName; name: string }[] = [];
   for (const f of IMPORT_FIELDS[target]) {
     const col = body.mapping[f.key];
     // No column: the value typed once for every row, if any.
-    const raw =
+    let raw =
       col === null || col === undefined ? (body.fixed?.[f.key] ?? null) : (cells[col] ?? null);
+    const free = f.kind === 'text' && f.key !== 'vehicle' && f.key !== 'nextService';
+    if (!free && typeof raw === 'string' && NONE.has(raw.trim().toLowerCase())) raw = null;
     if (blank(raw)) {
       // A vehicle already in the fleet keeps what a blank cell leaves out; new ones are checked later.
       if (f.required && (target !== 'vehicles' || f.key === 'serial'))
@@ -235,8 +356,15 @@ function readRow(target: ImportTarget, lists: Lists, body: ImportBody, cells: Ce
     else if (f.kind === 'number') out = readNumber(v);
     else if (f.kind === 'date') out = readDate(v);
     else if (f.kind === 'bool') out = readBool(v);
-    else if (f.kind === 'list') out = readList(lists, LIST_OF[f.key]!, v);
-    else out = readChoice(CHOICE_OF[target]![f.key]!, v);
+    else if (f.kind === 'list') {
+      const list = LIST_OF[f.key]!;
+      if (f.key === 'type') values.typeText = String(v).trim().slice(0, 60);
+      out = readList(lists, list, v);
+      if (out === null && ADDABLE.includes(list)) {
+        added.push({ field: f.key, list, name: String(v).trim().slice(0, 60) });
+        continue;
+      }
+    } else out = readChoice(CHOICE_OF[target]![f.key]!, v);
     if (out === null)
       errors.push({
         field: f.key,
@@ -245,7 +373,33 @@ function readRow(target: ImportTarget, lists: Lists, body: ImportBody, cells: Ce
       });
     else values[f.key] = out;
   }
-  return { values, errors };
+  return { values, errors, added };
+}
+
+/** A date, or else the number of km or engine hours a service is due at. */
+function readDue(v: Cell | Date): Date | number | null {
+  if (v instanceof Date) return v;
+  if (typeof v === 'string' && /[./-]/.test(v.trim()) && readDate(v)) return readDate(v);
+  return readNumber(v as Cell);
+}
+
+/**
+ * The "km or hours" column, and a next service written as a date or a reading, go to the
+ * fields the vehicle's type counts in.
+ */
+function placeUsage(values: Values, unit: string | undefined) {
+  const hours = unit === 'HOURS';
+  if (typeof values.usage === 'number') {
+    const field = hours ? 'engineHours' : 'odometerKm';
+    values[field] ??= values.usage;
+  }
+  delete values.usage;
+  if (values.nextService !== undefined) {
+    const due = readDue(values.nextService);
+    if (due instanceof Date) values.nextServiceDate ??= due;
+    else if (typeof due === 'number') values[hours ? 'nextServiceHours' : 'nextServiceKm'] = due;
+    delete values.nextService;
+  }
 }
 
 /** The words a totals row under the data starts with. */
@@ -327,7 +481,7 @@ class Fleet {
     if (serialOnly) return this.bySerial.get(c) ?? null;
     return (
       this.bySerial.get(c) ??
-      (/^\d{7,8}$/.test(c) ? this.byPlate.get(c) : undefined) ??
+      (/^\d{6,8}$/.test(c) ? this.byPlate.get(c) : undefined) ??
       this.byVin.get(c) ??
       null
     );
@@ -340,6 +494,7 @@ interface Ctx {
   runId: string;
   codeKey: string;
   fleet: Fleet;
+  lists: Lists;
 }
 
 async function importVehicle(ctx: Ctx, values: Values): Promise<Omit<RowResult, 'row'>> {
@@ -359,6 +514,20 @@ async function importVehicle(ctx: Ctx, values: Values): Promise<Omit<RowResult, 
     if (other) return { action: 'error', key, errors: [{ field, code: 'taken' }] };
   }
   const existing = await vehicleForm(tx, serial);
+  const typeCode =
+    (values.type as string | undefined) ?? (existing?.values.type as string | undefined);
+  placeUsage(values, ctx.lists.vehicleTypes.find((t) => t.code === typeCode)?.usageUnit);
+  // A sheet with no make or model column: the type as written ("שופל", "היילקס") is the model,
+  // and a known pickup model names its make.
+  const typeText = values.typeText as string | undefined;
+  delete values.typeText;
+  if (!existing && typeText) {
+    values.model ??= typeText;
+    const make = MODEL_MAKES.find(([words]) =>
+      words.some((w) => loose(typeText).includes(loose(w))),
+    );
+    if (make) values.make ??= make[1];
+  }
   if (!existing) {
     const missing = IMPORT_FIELDS.vehicles.filter((f) => f.required && values[f.key] === undefined);
     if (missing.length)
@@ -406,6 +575,7 @@ async function importRecord(
       key: written,
       errors: [{ field: 'serial', code: 'unknown', value: written }],
     };
+  placeUsage(values, vehicle.usageUnit);
   const { serial: _s, ...fields } = values;
   const body: Record<string, unknown> = { ...fields };
   for (const [k, v] of Object.entries(body)) if (v instanceof Date) body[k] = v.toISOString();
@@ -513,7 +683,10 @@ async function importItem(ctx: Ctx, values: Values): Promise<Omit<RowResult, 'ro
 
 /** Thrown at the end of a dry run so the transaction rolls back everything it tried. */
 class DryRun extends Error {
-  constructor(readonly results: RowResult[]) {
+  constructor(
+    readonly results: RowResult[],
+    readonly newValues: { list: ListName; name: string }[],
+  ) {
     super('dry run');
   }
 }
@@ -533,7 +706,7 @@ export async function runImport(
   const work = async (tx: Tx) => {
     const lists: Lists = {
       vehicleTypes: await tx.vehicleType.findMany({
-        select: { code: true, nameEn: true, nameHe: true },
+        select: { code: true, nameEn: true, nameHe: true, usageUnit: true },
       }),
       departments: await tx.department.findMany({
         select: { code: true, nameEn: true, nameHe: true },
@@ -558,11 +731,14 @@ export async function runImport(
     const fleet = new Fleet(
       await tx.vehicle.findMany({ select: { serial: true, licenseNo: true, vin: true } }),
     );
-    const ctx: Ctx = { tx, user, runId: run.id, codeKey, fleet };
+    const ctx: Ctx = { tx, user, runId: run.id, codeKey, fleet, lists };
     const results: RowResult[] = [];
+    /** List values the sheet brought that the lists lacked, added by this import. */
+    const newValues: { list: ListName; name: string }[] = [];
     for (const [i, cells] of body.rows.entries()) {
-      if (cells.every((c) => blank(c))) continue;
-      const { values, errors } = readRow(target, lists, body, cells);
+      // Unticked checkboxes alone don't make a row.
+      if (cells.every((c) => blank(c) || c === false)) continue;
+      const { values, errors, added } = readRow(target, lists, body, cells);
       const row = i + 2;
       if (errors.length && cells.some((c) => typeof c === 'string' && TOTALS.has(loose(c)))) {
         results.push({ row, action: 'summary', key: null, errors: [] });
@@ -572,6 +748,11 @@ export async function runImport(
         const key = values.serial ?? values.itemSerial ?? values.name ?? null;
         results.push({ row, action: 'error', key: key === null ? null : String(key), errors });
         continue;
+      }
+      for (const a of added) {
+        const known = readList(lists, a.list, a.name);
+        values[a.field] = known ?? (await addListValue(tx, lists, a.list, a.name));
+        if (!known) newValues.push({ list: a.list, name: a.name });
       }
       const result =
         target === 'vehicles'
@@ -592,8 +773,8 @@ export async function runImport(
       where: { id: run.id },
       data: { created: counts.created, updated: counts.updated, skipped: counts.skipped },
     });
-    if (!commit) throw new DryRun(results);
-    return { runId: run.id, counts, results };
+    if (!commit) throw new DryRun(results, newValues);
+    return { runId: run.id, counts, results, newValues };
   };
   try {
     return await db.$transaction(work, { timeout: 300_000, maxWait: 10_000 });
@@ -610,6 +791,7 @@ export async function runImport(
         errors: count('error'),
       },
       results,
+      newValues: err.newValues,
     };
   }
 }

@@ -34,7 +34,8 @@ export function guessHeaderRow(cells: Map<number, Cell[]>, numbers: number[]): n
     (n) => new Set((cells.get(n) ?? []).filter((c) => typeof c === 'string')).size,
   );
   const most = Math.max(0, ...texts);
-  const need = Math.max(2, Math.ceil(most * 0.6));
+  // 85%: an older, shorter header row left above the real one (more columns) is passed over.
+  const need = Math.max(2, Math.ceil(most * 0.85));
   const i = texts.findIndex((t) => t >= need);
   return top[i === -1 ? 0 : i] ?? 1;
 }
@@ -67,7 +68,8 @@ export function atHeaderRow(sheet: SheetData, headerRow: number): SheetData {
 /** A cell as plain JSON: dates as ISO days, formulas as their result, rich text as text. */
 export function cellValue(v: ExcelJS.CellValue): Cell {
   if (v === null || v === undefined) return null;
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  // A formula whose result is text, in a date-formatted cell, reads as an invalid Date.
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v.toISOString().slice(0, 10);
   if (typeof v === 'string') return v.trim() === '' ? null : v.trim().slice(0, MAX_TEXT);
   if (typeof v === 'number' || typeof v === 'boolean') return v;
   if (typeof v === 'object') {
