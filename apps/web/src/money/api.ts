@@ -7,7 +7,9 @@ import {
 } from '@tanstack/react-query';
 import type {
   DocumentKind,
+  ItemCondition,
   ItemKind,
+  ItemRepairBody,
   LineCondition,
   QuoteBody,
   QuoteStatus,
@@ -308,11 +310,81 @@ export interface Item {
   retiredAt: string | null;
   vehicle: VehicleTag | null;
   since: string | null;
+  /** Where it is kept when on no vehicle (2026-12-29). */
+  location: string | null;
+  /** Where it is now: its vehicle's place while assigned, else its own. */
+  at: string | null;
+  purchaseDate: string | null;
+  purchasePrice: number | null;
+  vendor: string | null;
+  notes: string | null;
+  condition: ItemCondition | null;
+}
+export interface ItemRepair {
+  id: string;
+  date: string;
+  description: string;
+  doneBy: string | null;
+  cost: number | null;
+  notes: string | null;
+  createdById: string | null;
+  attachments: Attachment[];
 }
 export interface ItemDetail extends Item {
   history: { serial: string; type: string; assignedAt: string; removedAt: string | null }[];
+  attachments: Attachment[];
+  repairs: ItemRepair[];
 }
-export type ItemFilters = Partial<Record<'q' | 'kind' | 'vehicle' | 'where' | 'retired', string>>;
+export type ItemFilters = Partial<
+  Record<'q' | 'kind' | 'vehicle' | 'where' | 'retired' | 'location', string>
+>;
+
+/** Add or change a repair of an item, then upload its files (2026-12-29). */
+export function useSaveRepair(itemId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      body,
+      files,
+    }: {
+      id?: string;
+      body: ItemRepairBody;
+      files: File[];
+    }) => {
+      const saved = await api<ItemRepair>(
+        id ? `/items/${enc(itemId)}/repairs/${enc(id)}` : `/items/${enc(itemId)}/repairs`,
+        { method: id ? 'PUT' : 'POST', json: body },
+      );
+      if (files.length) await uploadFiles('ItemRepair', saved.id, files);
+      return saved;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['items'] }),
+  });
+}
+
+export function useDeleteRepair(itemId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, deleted }: { id: string; deleted: boolean }) =>
+      api<{ ok: true }>(
+        `/items/${enc(itemId)}/repairs/${enc(id)}/${deleted ? 'delete' : 'restore'}`,
+        {
+          method: 'POST',
+        },
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['items'] }),
+  });
+}
+
+/** Purchase papers and other files on the item itself. */
+export function useItemFiles(itemId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (files: File[]) => uploadFiles('Item', itemId, files),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['items'] }),
+  });
+}
 
 export const useItems = (filters: ItemFilters) =>
   useQuery({

@@ -109,7 +109,8 @@
       "documents": "Receipts and quotes",
       "notes": "Notes",
       "workCards": "Work cards",
-      "wiggleTests": "Wiggle tests"
+      "wiggleTests": "Wiggle tests",
+      "vehicleDocs": "Vehicle documents"
     },
     "filters": {
       "label": "Filter the fleet",
@@ -192,7 +193,13 @@
     "MALFUNCTION_PROGRESS": "Malfunction progress: {{progress}}",
     "TOOL_CHANGED": "Tool changed: {{from}} → {{to}}",
     "WIGGLE_TEST": "Wiggle test: all OK",
-    "WIGGLE_TEST_failed": "Wiggle test, not OK: {{items}}"
+    "WIGGLE_TEST_failed": "Wiggle test, not OK: {{items}}",
+    "USAGE_UPDATED": "Engine hours updated: {{from}} → {{to}}",
+    "USAGE_UPDATED_first": "Engine hours set: {{to}}",
+    "USAGE_UPDATED_km": "Odometer updated: {{from}} → {{to}}",
+    "USAGE_UPDATED_km_first": "Odometer set: {{to}}",
+    "VEHICLE_DOC": "Document added: {{kind}}",
+    "VEHICLE_DOC_titled": "Document added: {{kind}}, {{title}}"
   },
   "fuel": {
     "title": "Current fuel",
@@ -271,14 +278,16 @@
         "inspections": "Inspection",
         "notes": "Note",
         "workCards": "Work card",
-        "wiggleTests": "Wiggle test"
+        "wiggleTests": "Wiggle test",
+        "vehicleDocs": "Vehicle document"
       },
       "workCards": "Work cards",
       "contracted": "Contracted work",
       "wiggleTests": "Wiggle tests",
       "wiggleLast": "Last {{when}}",
       "wiggleLastIssues": "Last {{when}} · X: {{count}}",
-      "wiggleNone": "Not done yet"
+      "wiggleNone": "Not done yet",
+      "vehicleDocs": "Vehicle documents"
     },
     "copy": "Click to copy",
     "copied": "Copied",
@@ -478,7 +487,13 @@
       "duration": "Time, hours",
       "distance": "Distance",
       "services": "Services included",
-      "updatedBy": "Last changed by"
+      "updatedBy": "Last changed by",
+      "performedByName": "Done by",
+      "docKind": "Document",
+      "docTitle": "Title",
+      "docNumber": "Number",
+      "issuedAt": "Issued",
+      "expiresAt": "Valid until"
     },
     "field": {
       "nextServiceDate": "Next service date (optional)",
@@ -489,7 +504,8 @@
       "noReceipts": "No approved receipts on this vehicle to link.",
       "contractorHint": "Leave empty when the team moved it.",
       "noServices": "No services on this vehicle to include.",
-      "servicesHint": "Tick services already recorded that are part of this work. New work goes in the fields above."
+      "servicesHint": "Tick services already recorded that are part of this work. New work goes in the fields above.",
+      "fluidReadingHint": "Optional. A higher reading also updates the vehicle."
     },
     "filter": {
       "accidents": "Accidents only",
@@ -635,7 +651,8 @@
       "fluids12m": "Fluids added, 12 months (L)",
       "lastFluidDate": "Last fluid added: date",
       "lastFluidType": "Last fluid added: fluid",
-      "lastFluidLiters": "Last fluid added: litres"
+      "lastFluidLiters": "Last fluid added: litres",
+      "serviceLeft": "Left to service"
     },
     "due": {
       "inDays": "in {{count}} d",
@@ -687,7 +704,10 @@
       "fleetHint": "Every vehicle and every record, one sheet each",
       "vehiclesSheet": "Vehicles"
     },
-    "lastFluidValue": "{{fluid}} {{liters}} L • {{date}}"
+    "lastFluidValue": "{{fluid}} {{liters}} L • {{date}}",
+    "serviceLeft": {
+      "over": "{{value}} over"
+    }
   },
   "money": {
     "view": "View",
@@ -839,7 +859,28 @@
     "days": "Days",
     "search": "Search name, model, spec or serial",
     "empty": "No items match.",
-    "serialTaken": "Another item has this serial."
+    "serialTaken": "Another item has this serial.",
+    "place": "Where it is",
+    "keptAt": "Kept at",
+    "locationHint": "Where it's kept when it's on no vehicle. On a vehicle, it's where the vehicle is.",
+    "condition": "Condition",
+    "conditions": {
+      "READY": "Ready",
+      "NEEDS_SERVICE": "Needs service",
+      "OUT_OF_SERVICE": "Out of service"
+    },
+    "purchase": "Purchase",
+    "purchaseDate": "Purchase date",
+    "purchasePrice": "Purchase price",
+    "vendor": "Bought from",
+    "papers": "Purchase papers and files",
+    "noPapers": "No files yet",
+    "repairs": "Repairs",
+    "repairsTotal": "Total {{total}}",
+    "addRepair": "Add repair",
+    "noRepairs": "No repairs yet",
+    "repairWhat": "What was done",
+    "repairDeleted": "Repair deleted"
   },
   "tray": {
     "title": "Equipment",
@@ -1405,7 +1446,13 @@
   },
   "tool": {
     "bucket": "Bucket",
-    "hammer": "Hydraulic hammer"
+    "hammer": "Hydraulic hammer",
+    "ditchBucket": "Ditching bucket",
+    "ripper": "Ripper",
+    "grapple": "Grapple",
+    "crusher": "Concrete crusher",
+    "compactor": "Plate compactor",
+    "auger": "Auger"
   },
   "vreport": {
     "button": "Vehicle report",
@@ -1618,6 +1665,45 @@
       "items": "Assigned items",
       "tool": "Excavator tool",
       "fuelLevel": "Current fuel level"
+    }
+  },
+  "vehicleDoc": {
+    "kind": {
+      "LICENSE": "Vehicle licence",
+      "INSURANCE": "Insurance",
+      "INSPECTOR": "Certified-inspector report",
+      "PURCHASE": "Purchase papers",
+      "WARRANTY": "Warranty",
+      "MANUAL": "Manual",
+      "OTHER": "Other"
+    }
+  },
+  "usage": {
+    "open": "Update hours",
+    "title": "Update engine hours and odometers",
+    "search": "Find a vehicle",
+    "current": "Engine hours now",
+    "currentKm": "Odometer now",
+    "left": "{{value}} to service",
+    "new": "New engine hours for {{serial}}",
+    "newKm": "New odometer reading for {{serial}}",
+    "placeholder": "Hours",
+    "placeholderKm": "km",
+    "note": "Note (optional)",
+    "save": "Save",
+    "saved": "Saved",
+    "failed": "Not saved. Try again.",
+    "confirmLower": "Save lower",
+    "lowerHint": "This is below the current reading. Save again to record it as a correction.",
+    "belowCurrent": "Below the current reading. Save it as a correction.",
+    "history": "Update history",
+    "historyNone": "No updates yet",
+    "fromTo": "{{from}} → {{to}}",
+    "source": {
+      "quick": "Updated on the dashboard",
+      "form": "Vehicle form",
+      "record": "From a record",
+      "import": "Import"
     }
   }
 }

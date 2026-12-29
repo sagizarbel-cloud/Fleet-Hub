@@ -3,6 +3,8 @@ import {
   DUE_SOON_DAYS,
   FLEET_COLUMNS,
   FLEET_GROUPS,
+  SERVICE_LEFT_BAD,
+  SERVICE_LEFT_WARN,
   type FleetColumn,
   type FleetGroup,
   type FleetSort,
@@ -68,6 +70,30 @@ const STATUS_RANK: Record<VehicleStatus, number> = { RED: 0, AMBER: 1, GREEN: 2 
 export function daysUntil(iso: string, now = new Date()) {
   const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
   return Math.round((day(new Date(iso)) - day(now)) / DAY_MS);
+}
+
+/**
+ * Hours (or km) from the current reading to the next service; negative once it is overdue
+ * (2026-12-29). Null when either is missing.
+ */
+export function serviceLeft(
+  r: Pick<
+    FleetRow,
+    'usageUnit' | 'engineHours' | 'odometerKm' | 'nextServiceHours' | 'nextServiceKm'
+  >,
+) {
+  const [now, at] =
+    r.usageUnit === 'KM' ? [r.odometerKm, r.nextServiceKm] : [r.engineHours, r.nextServiceHours];
+  return now === null || at === null ? null : at - now;
+}
+
+/** "bad" at 50 h left or less (500 km), "warn" at 100 h (1,000 km), else none. */
+export function serviceLeftTone(r: FleetRow): 'bad' | 'warn' | null {
+  const left = serviceLeft(r);
+  if (left === null) return null;
+  if (left <= SERVICE_LEFT_BAD[r.usageUnit]) return 'bad';
+  if (left <= SERVICE_LEFT_WARN[r.usageUnit]) return 'warn';
+  return null;
 }
 
 /** The soonest of the three compliance expiries. */
@@ -261,6 +287,14 @@ export const FLEET_COLUMN_DEFS: Record<FleetColumn, FleetColumnDef> = {
         (r) => row(r).nextServiceHours,
       ),
     ],
+  }),
+  serviceLeft: def('serviceLeft', 'maintenance', 140, 'number', (r) => serviceLeft(r), {
+    text: (r, ctx) => {
+      const v = row(r);
+      const left = serviceLeft(v);
+      return left === null ? '' : units(v, left, ctx);
+    },
+    numFmt: '#,##0',
   }),
   lastService: def('lastService', 'maintenance', 120, 'date', (r) => date(r.lastService)),
   services12m: def('services12m', 'maintenance', 120, 'number', (r) => r.services12m),

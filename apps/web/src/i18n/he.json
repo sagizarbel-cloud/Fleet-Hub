@@ -109,7 +109,8 @@
       "documents": "קבלות והצעות מחיר",
       "notes": "הערות",
       "workCards": "כרטיסי עבודה",
-      "wiggleTests": "בדיקות טלטול"
+      "wiggleTests": "בדיקות טלטול",
+      "vehicleDocs": "מסמכי רכב"
     },
     "filters": {
       "label": "סינון הצי",
@@ -192,7 +193,13 @@
     "MALFUNCTION_PROGRESS": "התקדמות בתקלה: {{progress}}",
     "TOOL_CHANGED": "החלפת כלי עבודה: {{from}} ← {{to}}",
     "WIGGLE_TEST": "בדיקת טלטול: הכול תקין",
-    "WIGGLE_TEST_failed": "בדיקת טלטול, לא תקין: {{items}}"
+    "WIGGLE_TEST_failed": "בדיקת טלטול, לא תקין: {{items}}",
+    "USAGE_UPDATED": "עדכון שע״מ: {{from}} ← {{to}}",
+    "USAGE_UPDATED_first": "עדכון שע״מ: {{to}}",
+    "USAGE_UPDATED_km": "עדכון ק״מ: {{from}} ← {{to}}",
+    "USAGE_UPDATED_km_first": "עדכון ק״מ: {{to}}",
+    "VEHICLE_DOC": "נוסף מסמך: {{kind}}",
+    "VEHICLE_DOC_titled": "נוסף מסמך: {{kind}}, {{title}}"
   },
   "fuel": {
     "title": "מפלס דלק נוכחי",
@@ -271,14 +278,16 @@
         "inspections": "בדיקה",
         "notes": "הערה",
         "workCards": "כרטיס עבודה",
-        "wiggleTests": "בדיקת טלטול"
+        "wiggleTests": "בדיקת טלטול",
+        "vehicleDocs": "מסמך רכב"
       },
       "workCards": "כרטיסי עבודה",
       "contracted": "עבודות קבלן",
       "wiggleTests": "בדיקות טלטול",
       "wiggleLast": "אחרונה {{when}}",
       "wiggleLastIssues": "אחרונה {{when}} · X: {{count}}",
-      "wiggleNone": "עוד לא בוצעה"
+      "wiggleNone": "עוד לא בוצעה",
+      "vehicleDocs": "מסמכי רכב"
     },
     "copy": "לחיצה להעתקה",
     "copied": "הועתק",
@@ -478,7 +487,13 @@
       "duration": "זמן, בשעות",
       "distance": "מרחק",
       "services": "טיפולים שנכללים",
-      "updatedBy": "שונה לאחרונה על ידי"
+      "updatedBy": "שונה לאחרונה על ידי",
+      "performedByName": "שם המבצע",
+      "docKind": "מסמך",
+      "docTitle": "כותרת",
+      "docNumber": "מספר",
+      "issuedAt": "תאריך הנפקה",
+      "expiresAt": "בתוקף עד"
     },
     "field": {
       "nextServiceDate": "תאריך הטיפול הבא (לא חובה)",
@@ -489,7 +504,8 @@
       "noReceipts": "אין קבלות מאושרות של הכלי לקישור.",
       "contractorHint": "להשאיר ריק אם הצוות העביר בעצמו.",
       "noServices": "אין טיפולים של הכלי להוספה.",
-      "servicesHint": "יש לסמן טיפולים שכבר נרשמו ושייכים לעבודה הזו. עבודה חדשה נרשמת בשדות שלמעלה."
+      "servicesHint": "יש לסמן טיפולים שכבר נרשמו ושייכים לעבודה הזו. עבודה חדשה נרשמת בשדות שלמעלה.",
+      "fluidReadingHint": "לא חובה. קריאה גבוהה מהנוכחית מעדכנת גם את הכלי."
     },
     "filter": {
       "accidents": "תאונות בלבד",
@@ -635,7 +651,8 @@
       "fluids12m": "נוזלים שמולאו, 12 חודשים (ל׳)",
       "lastFluidDate": "מילוי נוזלים אחרון: תאריך",
       "lastFluidType": "מילוי נוזלים אחרון: נוזל",
-      "lastFluidLiters": "מילוי נוזלים אחרון: ליטרים"
+      "lastFluidLiters": "מילוי נוזלים אחרון: ליטרים",
+      "serviceLeft": "נותר לטיפול"
     },
     "due": {
       "inDays": "בעוד {{count}} י׳",
@@ -687,7 +704,10 @@
       "fleetHint": "כל הכלים וכל הרשומות, גיליון לכל סוג",
       "vehiclesSheet": "כלים"
     },
-    "lastFluidValue": "{{fluid}} {{liters}} ל׳ • {{date}}"
+    "lastFluidValue": "{{fluid}} {{liters}} ל׳ • {{date}}",
+    "serviceLeft": {
+      "over": "חריגה של {{value}}"
+    }
   },
   "money": {
     "view": "תצוגה",
@@ -839,7 +859,28 @@
     "days": "ימים",
     "search": "חיפוש שם, דגם, מפרט או מספר סידורי",
     "empty": "אין פריטים תואמים.",
-    "serialTaken": "לפריט אחר יש מספר סידורי זה."
+    "serialTaken": "לפריט אחר יש מספר סידורי זה.",
+    "place": "מיקום",
+    "keptAt": "מאוחסן ב",
+    "locationHint": "המיקום כשהאביזר לא צמוד לכלי. כשהוא צמוד לכלי, המיקום הוא של הכלי.",
+    "condition": "רמת כשירות",
+    "conditions": {
+      "READY": "כשיר",
+      "NEEDS_SERVICE": "דרוש טיפול",
+      "OUT_OF_SERVICE": "מושבת"
+    },
+    "purchase": "רכישה",
+    "purchaseDate": "תאריך רכישה",
+    "purchasePrice": "מחיר רכישה",
+    "vendor": "ספק",
+    "papers": "מסמכי רכש וקבצים",
+    "noPapers": "אין קבצים עדיין",
+    "repairs": "היסטוריית תיקונים",
+    "repairsTotal": "סה״כ {{total}}",
+    "addRepair": "הוספת תיקון",
+    "noRepairs": "אין תיקונים עדיין",
+    "repairWhat": "מה בוצע",
+    "repairDeleted": "התיקון נמחק"
   },
   "tray": {
     "title": "אביזרים",
@@ -1405,7 +1446,13 @@
   },
   "tool": {
     "bucket": "כף",
-    "hammer": "פטיש חציבה"
+    "hammer": "פטיש חציבה",
+    "ditchBucket": "כף ניקוי",
+    "ripper": "ריפר",
+    "grapple": "גראפל",
+    "crusher": "מרסק בטון",
+    "compactor": "פלטת הידוק",
+    "auger": "מקדח"
   },
   "vreport": {
     "button": "דוח כלי",
@@ -1618,6 +1665,45 @@
       "items": "פריטים משויכים",
       "tool": "כלי עבודה של המחפר",
       "fuelLevel": "מפלס דלק נוכחי"
+    }
+  },
+  "vehicleDoc": {
+    "kind": {
+      "LICENSE": "רישיון רכב",
+      "INSURANCE": "ביטוח",
+      "INSPECTOR": "תסקיר בודק מוסמך",
+      "PURCHASE": "מסמכי רכישה",
+      "WARRANTY": "אחריות",
+      "MANUAL": "ספר הוראות",
+      "OTHER": "אחר"
+    }
+  },
+  "usage": {
+    "open": "עדכון שע״מ",
+    "title": "עדכון שע״מ וק״מ",
+    "search": "חיפוש כלי",
+    "current": "שע״מ נוכחי",
+    "currentKm": "ק״מ נוכחי",
+    "left": "{{value}} לטיפול",
+    "new": "שע״מ חדש עבור {{serial}}",
+    "newKm": "ק״מ חדש עבור {{serial}}",
+    "placeholder": "שע״מ",
+    "placeholderKm": "ק״מ",
+    "note": "הערה (לא חובה)",
+    "save": "שמירה",
+    "saved": "נשמר",
+    "failed": "לא נשמר. אפשר לנסות שוב.",
+    "confirmLower": "שמירת ערך נמוך",
+    "lowerHint": "הערך נמוך מהקריאה הנוכחית. לחיצה נוספת תשמור אותו כתיקון.",
+    "belowCurrent": "נמוך מהקריאה הנוכחית. אפשר לשמור כתיקון.",
+    "history": "היסטוריית עדכונים",
+    "historyNone": "אין עדכונים עדיין",
+    "fromTo": "{{from}} ← {{to}}",
+    "source": {
+      "quick": "עודכן בלוח הבקרה",
+      "form": "טופס הכלי",
+      "record": "מתוך רשומה",
+      "import": "ייבוא"
     }
   }
 }

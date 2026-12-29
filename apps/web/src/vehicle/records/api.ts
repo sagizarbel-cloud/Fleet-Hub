@@ -58,6 +58,7 @@ export type RecordFilters = Partial<
     | 'performedBy'
     | 'workType'
     | 'failed'
+    | 'docKind'
     | 'sort'
     | 'dir',
     string
@@ -197,6 +198,8 @@ export function refreshAfterWrite(qc: QueryClient, serial: string) {
     // Receipts and quotes carry files too.
     qc.invalidateQueries({ queryKey: ['receipts'] }),
     qc.invalidateQueries({ queryKey: ['quotes'] }),
+    // And items and their repairs (2026-12-29).
+    qc.invalidateQueries({ queryKey: ['items'] }),
     qc.invalidateQueries({ queryKey: ['fuel-suggestions'] }),
   ]);
 }

@@ -90,6 +90,7 @@ export interface VehicleDetail {
     workCards: number;
     contracted: number;
     wiggleTests: number;
+    vehicleDocs: number;
     /** The newest wiggle test, for the card's summary. */
     lastWiggle: { date: string; failCount: number } | null;
   };

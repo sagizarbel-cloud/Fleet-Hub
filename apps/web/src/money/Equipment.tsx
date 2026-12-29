@@ -11,9 +11,12 @@ import {
 } from 'lucide-react';
 import { hasRole, ITEM_KINDS } from '@fleet-hub/shared';
 import { useSession } from '@/auth/session';
+import { useCan } from '@/auth/can';
 import { Sheet } from '@/components/Sheet';
 import { Button } from '@/components/ui/button';
-import { useDashboard } from '@/fleet/data';
+import { lookupName, useDashboard, useLookups } from '@/fleet/data';
+import { UndoProvider } from '@/vehicle/records/Undo';
+import { ItemRepairs } from './ItemRepairs';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { prefersReducedMotion } from '@/lib/motion';
@@ -32,7 +35,7 @@ import {
 import { Badge, CONTROL, FilterSelect, PageHeader, SearchBox, useFilters } from './ui';
 import { VehicleTagChip } from './VehiclePicker';
 
-const FILTER_KEYS = ['q', 'kind', 'vehicle', 'where', 'retired'] as const;
+const FILTER_KEYS = ['q', 'kind', 'vehicle', 'where', 'retired', 'location'] as const;
 
 const str = (v: unknown) => (typeof v === 'string' ? v : null);
 const day = (v: unknown) => (typeof v === 'string' ? new Date(v) : null);
@@ -55,6 +58,27 @@ const ITEM_COLUMNS: Column[] = [
     kind: 'text',
     value: (r) => (r.vehicle as Item['vehicle'])?.serial ?? null,
   },
+  {
+    key: 'at',
+    header: 'equipment.place',
+    kind: 'text',
+    value: (r, ctx) => {
+      const code = str(r.at);
+      return code
+        ? (lookupName(
+            ctx.lookups?.locations.find((l) => l.code === code),
+            ctx.lang,
+          ) ?? code)
+        : null;
+    },
+  },
+  {
+    key: 'condition',
+    header: 'equipment.condition',
+    kind: 'text',
+    value: (r, ctx) =>
+      str(r.condition) ? ctx.t(`equipment.conditions.${str(r.condition)}` as never) : null,
+  },
   { key: 'since', header: 'vehicle.items.since', kind: 'date', value: (r) => day(r.since) },
 ];
 const HISTORY_COLUMNS: Column[] = [
@@ -75,6 +99,19 @@ const asRows = (items: object[]) =>
       ({ id: String(n), attachments: [], createdById: null, createdBy: null, ...i }) as RecordRow,
   );
 
+/** A place's name in the active language (the code if it was removed from the list). */
+function usePlaceName() {
+  const { i18n } = useTranslation();
+  const { data: lookups } = useLookups();
+  return (code: string | null) =>
+    code
+      ? (lookupName(
+          lookups?.locations.find((l) => l.code === code),
+          i18n.language,
+        ) ?? code)
+      : null;
+}
+
 function ItemSheet({
   id,
   reduced,
@@ -93,6 +130,8 @@ function ItemSheet({
   const [editing, setEditing] = useState(false);
   const [target, setTarget] = useState('');
   const canEdit = !!user && hasRole(user.role, 'EDITOR');
+  const placeName = usePlaceName();
+  const canItems = useCan().card('items');
   const i = item.data;
   if (editing && i)
     return <ItemForm item={i} reduced={reduced} onClose={() => setEditing(false)} />;
@@ -139,6 +178,41 @@ function ItemSheet({
               <dt className="text-muted text-xs">{t('vehicle.items.spec')}</dt>
               <dd>{i.spec ? <bdi>{i.spec}</bdi> : '—'}</dd>
             </div>
+            <div>
+              <dt className="text-muted text-xs">{t('equipment.place')}</dt>
+              <dd data-testid="item-place">{placeName(i.at) ?? '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-muted text-xs">{t('equipment.condition')}</dt>
+              <dd>{i.condition ? t(`equipment.conditions.${i.condition}`) : '—'}</dd>
+            </div>
+            {(i.purchaseDate || i.purchasePrice !== null || i.vendor) && (
+              <div className="col-span-2">
+                <dt className="text-muted text-xs">{t('equipment.purchase')}</dt>
+                <dd className="num">
+                  {[
+                    i.purchaseDate ? ctx.date(i.purchaseDate) : null,
+                    i.purchasePrice !== null ? ctx.money(i.purchasePrice) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  {i.vendor && (
+                    <>
+                      {i.purchaseDate || i.purchasePrice !== null ? ' · ' : ''}
+                      <bdi>{i.vendor}</bdi>
+                    </>
+                  )}
+                </dd>
+              </div>
+            )}
+            {i.notes && (
+              <div className="col-span-2">
+                <dt className="text-muted text-xs">{t('records.col.notes')}</dt>
+                <dd className="whitespace-pre-line">
+                  <bdi>{i.notes}</bdi>
+                </dd>
+              </div>
+            )}
             <div className="col-span-2">
               <dt className="text-muted text-xs">{t('equipment.vehicle')}</dt>
               <dd className="flex items-center gap-2">
@@ -256,6 +330,7 @@ function ItemSheet({
               </table>
             )}
           </div>
+          <ItemRepairs item={i} canEdit={canItems} ctx={ctx} />
         </div>
       )}
     </Sheet>
@@ -264,7 +339,9 @@ function ItemSheet({
 
 /** Equipment & tools (SPEC 5.7): the catalog, each item's history, and assigning. */
 export function EquipmentPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { data: lookups } = useLookups();
+  const placeName = usePlaceName();
   const { data: user } = useSession();
   const { data: dash } = useDashboard();
   const ctx = useFormatCtx('KM');
@@ -324,139 +401,169 @@ export function EquipmentPage() {
 
   const list = items.data ?? [];
   return (
-    <section aria-labelledby="area-title" className="glass space-y-4 p-3 sm:p-5">
-      <PageHeader title={title}>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={exporting || list.length === 0}
-          onClick={() => void exportAll()}
-          data-testid="export"
-        >
-          {exporting ? (
-            <Loader2 aria-hidden className="animate-spin" />
-          ) : (
-            <FileSpreadsheet aria-hidden />
-          )}
-          {t('records.export')}
-        </Button>
-        {canEdit && (
-          <Button size="sm" onClick={() => setAdding(true)} data-testid="item-add">
-            <Plus aria-hidden />
-            {t('equipment.add')}
+    <UndoProvider reduced={reduced}>
+      <section aria-labelledby="area-title" className="glass space-y-4 p-3 sm:p-5">
+        <PageHeader title={title}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={exporting || list.length === 0}
+            onClick={() => void exportAll()}
+            data-testid="export"
+          >
+            {exporting ? (
+              <Loader2 aria-hidden className="animate-spin" />
+            ) : (
+              <FileSpreadsheet aria-hidden />
+            )}
+            {t('records.export')}
           </Button>
-        )}
-      </PageHeader>
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchBox
-          label={t('equipment.search')}
-          value={filters.q ?? ''}
-          onChange={(q) => setFilters({ q })}
-          testId="item-search"
-        />
-        <FilterSelect
-          label={t('equipment.kind')}
-          value={filters.kind ?? ''}
-          onChange={(v) => setFilters({ kind: v })}
-          options={ITEM_KINDS.map((k) => ({ value: k, label: t(`equipment.kinds.${k}`) }))}
-          testId="item-filter-kind"
-        />
-        <FilterSelect
-          label={t('equipment.where')}
-          value={filters.where ?? ''}
-          onChange={(v) => setFilters({ where: v })}
-          options={[
-            { value: 'assigned', label: t('equipment.onVehicle') },
-            { value: 'yard', label: t('equipment.inYard') },
-          ]}
-        />
-        <FilterSelect
-          label={t('equipment.vehicle')}
-          value={filters.vehicle ?? ''}
-          onChange={(v) => setFilters({ vehicle: v })}
-          options={(dash?.tiles ?? []).map((v) => ({ value: v.serial, label: v.serial }))}
-        />
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            className="size-4 accent-[var(--fh-accent)]"
-            checked={filters.retired === '1'}
-            onChange={(e) => setFilters({ retired: e.target.checked ? '1' : '' })}
+          {canEdit && (
+            <Button size="sm" onClick={() => setAdding(true)} data-testid="item-add">
+              <Plus aria-hidden />
+              {t('equipment.add')}
+            </Button>
+          )}
+        </PageHeader>
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchBox
+            label={t('equipment.search')}
+            value={filters.q ?? ''}
+            onChange={(q) => setFilters({ q })}
+            testId="item-search"
           />
-          {t('equipment.showRetired')}
-        </label>
-      </div>
-      {items.isPending ? (
-        <Loader2 aria-hidden className="text-muted mx-auto my-8 size-5 animate-spin" />
-      ) : list.length === 0 ? (
-        <p className="text-muted py-10 text-center text-sm">{t('equipment.empty')}</p>
-      ) : (
-        <div className="-mx-1 overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-sm" data-testid="item-table">
-            <thead className="text-muted text-xs">
-              <tr className="border-border border-b">
-                {ITEM_COLUMNS.map((c) => (
-                  <th key={c.key} scope="col" className="px-1.5 py-2 text-start font-medium">
-                    {t(c.header as never)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((i) => (
-                <tr
-                  key={i.id}
-                  className="border-border hover:bg-border/30 cursor-pointer border-b last:border-0"
-                  onClick={() => setOpen(i.id)}
-                  data-testid="item-row"
-                >
-                  <td className="px-1.5 py-2">{t(`equipment.kinds.${i.kind}`)}</td>
-                  <td className="px-1.5 py-2">
-                    <button
-                      type="button"
-                      className="text-start font-medium hover:underline"
-                      onClick={() => setOpen(i.id)}
-                    >
-                      <bdi>{i.name}</bdi>
-                    </button>
-                  </td>
-                  <td className="px-1.5 py-2">{i.model ? <bdi>{i.model}</bdi> : '—'}</td>
-                  <td className="px-1.5 py-2">{i.spec ? <bdi>{i.spec}</bdi> : '—'}</td>
-                  <td className="px-1.5 py-2">
-                    {i.serial ? (
-                      <bdi dir="ltr" className="num">
-                        {i.serial}
-                      </bdi>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  <td className="px-1.5 py-2">
-                    {i.vehicle ? (
-                      <bdi dir="ltr" className="num">
-                        {i.vehicle.serial}
-                      </bdi>
-                    ) : (
-                      <span className="text-muted">{t('equipment.inYard')}</span>
-                    )}
-                  </td>
-                  <td className="num px-1.5 py-2">{i.since ? ctx.date(i.since) : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <FilterSelect
+            label={t('equipment.kind')}
+            value={filters.kind ?? ''}
+            onChange={(v) => setFilters({ kind: v })}
+            options={ITEM_KINDS.map((k) => ({ value: k, label: t(`equipment.kinds.${k}`) }))}
+            testId="item-filter-kind"
+          />
+          <FilterSelect
+            label={t('equipment.where')}
+            value={filters.where ?? ''}
+            onChange={(v) => setFilters({ where: v })}
+            options={[
+              { value: 'assigned', label: t('equipment.onVehicle') },
+              { value: 'yard', label: t('equipment.inYard') },
+            ]}
+          />
+          <FilterSelect
+            label={t('equipment.vehicle')}
+            value={filters.vehicle ?? ''}
+            onChange={(v) => setFilters({ vehicle: v })}
+            options={(dash?.tiles ?? []).map((v) => ({ value: v.serial, label: v.serial }))}
+          />
+          <FilterSelect
+            label={t('equipment.keptAt')}
+            value={filters.location ?? ''}
+            onChange={(v) => setFilters({ location: v })}
+            options={(lookups?.locations ?? []).map((l) => ({
+              value: l.code,
+              label: lookupName(l, i18n.language) ?? l.code,
+            }))}
+            testId="item-filter-location"
+          />
+          <label className="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--fh-accent)]"
+              checked={filters.retired === '1'}
+              onChange={(e) => setFilters({ retired: e.target.checked ? '1' : '' })}
+            />
+            {t('equipment.showRetired')}
+          </label>
         </div>
-      )}
-      {open && <ItemSheet id={open} reduced={reduced} onClose={() => setOpen(null)} />}
-      {adding && (
-        <ItemForm
-          reduced={reduced}
-          onClose={(saved) => {
-            setAdding(false);
-            if (saved) setOpen(saved.id);
-          }}
-        />
-      )}
-    </section>
+        {items.isPending ? (
+          <Loader2 aria-hidden className="text-muted mx-auto my-8 size-5 animate-spin" />
+        ) : list.length === 0 ? (
+          <p className="text-muted py-10 text-center text-sm">{t('equipment.empty')}</p>
+        ) : (
+          <div className="-mx-1 overflow-x-auto">
+            <table className="w-full min-w-[40rem] text-sm" data-testid="item-table">
+              <thead className="text-muted text-xs">
+                <tr className="border-border border-b">
+                  {ITEM_COLUMNS.map((c) => (
+                    <th key={c.key} scope="col" className="px-1.5 py-2 text-start font-medium">
+                      {t(c.header as never)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((i) => (
+                  <tr
+                    key={i.id}
+                    className="border-border hover:bg-border/30 cursor-pointer border-b last:border-0"
+                    onClick={() => setOpen(i.id)}
+                    data-testid="item-row"
+                  >
+                    <td className="px-1.5 py-2">{t(`equipment.kinds.${i.kind}`)}</td>
+                    <td className="px-1.5 py-2">
+                      <button
+                        type="button"
+                        className="text-start font-medium hover:underline"
+                        onClick={() => setOpen(i.id)}
+                      >
+                        <bdi>{i.name}</bdi>
+                      </button>
+                    </td>
+                    <td className="px-1.5 py-2">{i.model ? <bdi>{i.model}</bdi> : '—'}</td>
+                    <td className="px-1.5 py-2">{i.spec ? <bdi>{i.spec}</bdi> : '—'}</td>
+                    <td className="px-1.5 py-2">
+                      {i.serial ? (
+                        <bdi dir="ltr" className="num">
+                          {i.serial}
+                        </bdi>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td className="px-1.5 py-2">
+                      {i.vehicle ? (
+                        <bdi dir="ltr" className="num">
+                          {i.vehicle.serial}
+                        </bdi>
+                      ) : (
+                        <span className="text-muted">{t('equipment.inYard')}</span>
+                      )}
+                    </td>
+                    <td className="px-1.5 py-2">{placeName(i.at) ?? '—'}</td>
+                    <td className="px-1.5 py-2">
+                      {i.condition ? (
+                        <Badge
+                          tone={
+                            i.condition === 'READY'
+                              ? 'ok'
+                              : i.condition === 'NEEDS_SERVICE'
+                                ? 'warn'
+                                : 'bad'
+                          }
+                        >
+                          {t(`equipment.conditions.${i.condition}`)}
+                        </Badge>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td className="num px-1.5 py-2">{i.since ? ctx.date(i.since) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {open && <ItemSheet id={open} reduced={reduced} onClose={() => setOpen(null)} />}
+        {adding && (
+          <ItemForm
+            reduced={reduced}
+            onClose={(saved) => {
+              setAdding(false);
+              if (saved) setOpen(saved.id);
+            }}
+          />
+        )}
+      </section>
+    </UndoProvider>
   );
 }

@@ -13,7 +13,7 @@ import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'motion/react';
 import { takeNewTile } from './newTile';
-import { ChevronDown, MapPin, Package, Plus } from 'lucide-react';
+import { ChevronDown, Gauge, MapPin, Package, Plus } from 'lucide-react';
 import {
   FLEET_GROUPINGS,
   VEHICLE_STATUSES,
@@ -45,6 +45,7 @@ const ReceiptForm = lazy(() =>
   import('@/money/ReceiptForm').then((m) => ({ default: m.ReceiptForm })),
 );
 const EquipmentTray = lazy(() => import('./EquipmentTray'));
+const UsageSheet = lazy(() => import('./UsageSheet'));
 const VehicleForm = lazy(() =>
   import('@/vehicle/VehicleForm').then((m) => ({ default: m.VehicleForm })),
 );
@@ -436,6 +437,7 @@ export function FleetGrid({ tiles, activeSerial, away }: GridProps) {
   });
   const canAdd = useCan().card('vehicle');
   const [adding, setAdding] = useState(false);
+  const [usage, setUsage] = useState(false);
   const lang = i18n.language;
 
   const askAssign = (serial: string, item: PickedItem) => {
@@ -486,6 +488,20 @@ export function FleetGrid({ tiles, activeSerial, away }: GridProps) {
         <h2 id="fleet-title" className="me-auto text-sm font-semibold" onClick={onFleetTitle}>
           {t('dashboard.fleet')}
         </h2>
+        <button
+          type="button"
+          onClick={() => setUsage(true)}
+          className="border-border bg-surface-strong hover:border-accent inline-flex h-7 items-center gap-1.5 rounded-lg border px-2 text-xs font-medium"
+          data-testid="usage-open"
+        >
+          <Gauge aria-hidden className="size-3.5" />
+          {t('usage.open')}
+        </button>
+        {usage && (
+          <Suspense fallback={null}>
+            <UsageSheet onClose={() => setUsage(false)} reduced={reduced} />
+          </Suspense>
+        )}
         <div
           role="group"
           aria-label={t('dashboard.groupBy.label')}

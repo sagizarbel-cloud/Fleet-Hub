@@ -6,6 +6,7 @@ import {
   MALFUNCTION_SEVERITIES,
   MALFUNCTION_STATES,
   type RecordKind,
+  VEHICLE_DOC_KINDS,
   type UsageUnit,
   WIGGLE_ITEMS,
   WORK_PERFORMERS,
@@ -183,7 +184,13 @@ const lookupText = (list: ListKey, code: unknown, ctx: FormatCtx) =>
 const enumOptions =
   (
     values: readonly string[],
-    prefix: 'severity' | 'malfunctionState' | 'inspection' | 'workCard.type' | 'workCard.performer',
+    prefix:
+      | 'severity'
+      | 'malfunctionState'
+      | 'inspection'
+      | 'workCard.type'
+      | 'workCard.performer'
+      | 'vehicleDoc.kind',
   ) =>
   (ctx: FormatCtx) =>
     values.map((value) => ({
@@ -445,6 +452,14 @@ export const KIND_UI: Record<RecordKind, KindUi> = {
         options: lookupOptions('fluidTypes'),
       },
       { key: 'liters', label: 'records.col.liters', type: 'number', required: true, step: 1 },
+      // Optional reading and who added it (2026-12-29, Tzahi's list).
+      { ...readingField, hint: 'records.field.fluidReadingHint' },
+      {
+        key: 'performedBy',
+        label: 'records.col.performedByName',
+        type: 'text',
+        suggest: 'fueledBy',
+      },
       notesField,
     ],
     columns: [
@@ -456,6 +471,8 @@ export const KIND_UI: Record<RecordKind, KindUi> = {
         value: (r, ctx) => lookupText('fluidTypes', r.fluidType, ctx),
       },
       litersCol,
+      { ...readingCol, minor: true },
+      textCol('performedBy', 'records.col.performedByName'),
       textCol('notes', 'records.col.notes', { kind: 'long', minor: true }),
     ],
     filters: [
@@ -835,6 +852,49 @@ export const KIND_UI: Record<RecordKind, KindUi> = {
     ],
     filters: [{ key: 'failed', label: 'wiggle.withIssues', type: 'toggle' }],
     defaults: () => ({}),
+  },
+  // A vehicle's papers (2026-12-29): the scan or PDF is attached to the entry.
+  vehicleDocs: {
+    ownerType: 'VehicleDoc',
+    dateKey: 'createdAt',
+    searchable: true,
+    fields: [
+      {
+        key: 'kind',
+        label: 'records.col.docKind',
+        type: 'select',
+        required: true,
+        options: enumOptions(VEHICLE_DOC_KINDS, 'vehicleDoc.kind'),
+      },
+      { key: 'title', label: 'records.col.docTitle', type: 'text' },
+      { key: 'number', label: 'records.col.docNumber', type: 'text' },
+      { key: 'issuedAt', label: 'records.col.issuedAt', type: 'date' },
+      { key: 'expiresAt', label: 'records.col.expiresAt', type: 'date' },
+      notesField,
+    ],
+    columns: [
+      {
+        key: 'kind',
+        header: 'records.col.docKind',
+        sort: 'kind',
+        kind: 'text',
+        value: (r, ctx) => label(ctx.t, 'vehicleDoc.kind', s(r.kind) ?? 'OTHER'),
+      },
+      textCol('title', 'records.col.docTitle'),
+      textCol('number', 'records.col.docNumber', { minor: true }),
+      { ...dateCol('expiresAt', 'records.col.expiresAt'), minor: false },
+      { ...dateCol('issuedAt', 'records.col.issuedAt'), sort: undefined, minor: true },
+      textCol('notes', 'records.col.notes', { kind: 'long', minor: true }),
+    ],
+    filters: [
+      {
+        key: 'docKind',
+        label: 'records.col.docKind',
+        type: 'select',
+        options: enumOptions(VEHICLE_DOC_KINDS, 'vehicleDoc.kind'),
+      },
+    ],
+    defaults: () => ({ kind: 'LICENSE' }),
   },
 };
 
