@@ -132,6 +132,19 @@ describe('importing vehicles', () => {
     expect(await app.db.importRun.count()).toBe(0);
   });
 
+  it('a column the sheet lacks can take one value for every row (Sagi, 2026-12-02)', async () => {
+    const headers = ['מספר צי', 'סוג', 'דגם'];
+    const rows: Cell[][] = [['IM-9', 'מחפר', 'Digger 30']];
+    const without = (await preview('vehicles', sheet('vehicles', headers, rows))).json();
+    expect(without.results[0].errors).toEqual([{ field: 'make', code: 'required' }]);
+    const body = { ...sheet('vehicles', headers, rows), fixed: { make: 'Test Works' } };
+    const res = (await preview('vehicles', body)).json();
+    expect(res.results[0]).toMatchObject({ action: 'create', key: 'IM-9', errors: [] });
+    // A column that is matched wins over a typed value.
+    const both = { ...body, fixed: { make: 'Test Works', model: 'Other' } };
+    expect((await preview('vehicles', both)).json().results[0].action).toBe('create');
+  });
+
   it('the import writes the good rows, marks their events, saves the matching and skips start codes', async () => {
     const res = await commit('vehicles', VEHICLES);
     const body = res.json();

@@ -44,7 +44,15 @@ const serial: ImportField = {
     'unit no',
     'unit number',
     'asset',
+    'asset no',
     'fleet no',
+    'fleet number',
+    'fleet id',
+    'מספר צי',
+    'מס׳ צי',
+    'מס צי',
+    'מספר פנימי',
+    'מס׳ פנימי',
   ],
 };
 /**
@@ -381,6 +389,8 @@ export const importBody = z.object({
   headers: z.array(z.string().max(200)).min(1).max(100),
   /** Field key → column index in `headers`, or null to leave the field out. */
   mapping: z.record(z.string().max(40), z.number().int().min(0).max(99).nullable()),
+  /** Field key → one value for every row, for a field the sheet has no column for. */
+  fixed: z.record(z.string().max(40), z.string().trim().max(200)).optional(),
   rows: z.array(z.array(cell).max(100)).min(1).max(IMPORT_MAX_ROWS),
 });
 export type ImportBody = z.infer<typeof importBody>;

@@ -220,7 +220,9 @@ function readRow(target: ImportTarget, lists: Lists, body: ImportBody, cells: Ce
   const errors: RowResult['errors'] = [];
   for (const f of IMPORT_FIELDS[target]) {
     const col = body.mapping[f.key];
-    const raw = col === null || col === undefined ? null : (cells[col] ?? null);
+    // No column: the value typed once for every row, if any.
+    const raw =
+      col === null || col === undefined ? (body.fixed?.[f.key] ?? null) : (cells[col] ?? null);
     if (blank(raw)) {
       // A vehicle already in the fleet keeps what a blank cell leaves out; new ones are checked later.
       if (f.required && (target !== 'vehicles' || f.key === 'serial'))

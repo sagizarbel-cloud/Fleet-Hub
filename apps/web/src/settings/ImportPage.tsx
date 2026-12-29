@@ -18,9 +18,10 @@ import { cn } from '@/lib/cn';
 import { INPUT } from '@/money/form';
 import { fetchSavedMapping, useRunImport, type ImportResult, type ImportRow } from './api';
 import { Panel } from './MySettings';
-import { atHeaderRow, readWorkbook, type SheetData } from './readSheet';
+import { atHeaderRow, readTableFile, type SheetData } from './readSheet';
 
-const XLSX = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const ACCEPT =
+  '.xlsx,.csv,.tsv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv';
 const ACTION_TONE: Record<ImportAction, string> = {
   create: 'text-ok border-ok/40',
   update: 'text-accent-ink border-accent/50',
@@ -73,6 +74,8 @@ export default function ImportPage() {
   const [sheetIndex, setSheetIndex] = useState(0);
   const [target, setTarget] = useState<ImportTarget>('vehicles');
   const [mapping, setMapping] = useState<Mapping>({});
+  /** Fields with no column that take one typed value for every row. */
+  const [fixed, setFixed] = useState<Record<string, string>>({});
   const [savedMatch, setSavedMatch] = useState(false);
   const [preview, setPreview] = useState<ImportResult | null>(null);
   const [done, setDone] = useState<ImportResult | null>(null);
@@ -88,6 +91,7 @@ export default function ImportPage() {
     if (!s) return;
     const guess = guessMapping(tg, s.headers);
     setMapping(guess);
+    setFixed({});
     setSavedMatch(false);
     const saved = await fetchSavedMapping(tg, headerSignature(s.headers)).catch(() => null);
     if (saved) {
@@ -102,7 +106,7 @@ export default function ImportPage() {
     setSheets(null);
     setFileName(file.name);
     try {
-      const all = await readWorkbook(await file.arrayBuffer());
+      const all = await readTableFile(file);
       setSheets(all);
       const first = Math.max(
         0,
@@ -126,6 +130,11 @@ export default function ImportPage() {
           mapping: Object.fromEntries(
             IMPORT_FIELDS[target].map((f) => [f.key, mapping[f.key] ?? null]),
           ),
+          fixed: Object.fromEntries(
+            IMPORT_FIELDS[target]
+              .filter((f) => (mapping[f.key] ?? null) === null && fixed[f.key]?.trim())
+              .map((f) => [f.key, fixed[f.key]!.trim()]),
+          ),
           rows: sheet.rows,
         }
       : null;
@@ -134,7 +143,8 @@ export default function ImportPage() {
       f.required &&
       // Re-imported vehicles keep what a sheet leaves out; only the serial is a must.
       (target !== 'vehicles' || f.key === 'serial') &&
-      (mapping[f.key] === null || mapping[f.key] === undefined),
+      (mapping[f.key] === null || mapping[f.key] === undefined) &&
+      !fixed[f.key]?.trim(),
   );
   const canRun = !!sheet && sheet.rows.length > 0 && missing.length === 0 && !run.isPending;
 
@@ -198,7 +208,7 @@ export default function ImportPage() {
           <span className="text-muted text-xs">{t('import.file.types')}</span>
           <input
             type="file"
-            accept={XLSX}
+            accept={ACCEPT}
             className="sr-only"
             data-testid="import-file"
             onChange={(e) => {
@@ -297,8 +307,11 @@ export default function ImportPage() {
           <div className="grid gap-x-4 gap-y-2 md:grid-cols-2" data-testid="import-mapping">
             {IMPORT_FIELDS[target].map((f) => {
               const required = f.required && (target !== 'vehicles' || f.key === 'serial');
+              // New vehicles need these too; vehicles already in the fleet keep theirs.
+              const forNew = f.required && !required;
               const col = mapping[f.key];
               const ex = sample(col);
+              const isFixed = (col === null || col === undefined) && fixed[f.key] !== undefined;
               return (
                 <label
                   key={f.key}
@@ -311,27 +324,56 @@ export default function ImportPage() {
                         *
                       </span>
                     )}
+                    {forNew && (
+                      <span className="text-muted block truncate text-xs">
+                        {t('import.match.forNew')}
+                      </span>
+                    )}
                   </span>
                   <span className="min-w-0">
                     <select
-                      value={col ?? ''}
-                      onChange={(e) =>
+                      value={isFixed ? 'fixed' : (col ?? '')}
+                      onChange={(e) => {
+                        const v = e.target.value;
                         setMapping((m) => ({
                           ...m,
-                          [f.key]: e.target.value === '' ? null : Number(e.target.value),
-                        }))
+                          [f.key]: v === '' || v === 'fixed' ? null : Number(v),
+                        }));
+                        setFixed((x) => {
+                          const next = { ...x };
+                          if (v === 'fixed') next[f.key] = next[f.key] ?? '';
+                          else delete next[f.key];
+                          return next;
+                        });
+                      }}
+                      aria-invalid={
+                        (required &&
+                          (col === null || col === undefined) &&
+                          !fixed[f.key]?.trim()) ||
+                        undefined
                       }
-                      aria-invalid={(required && (col === null || col === undefined)) || undefined}
                       className={cn(INPUT, 'h-8')}
                       data-field={f.key}
                     >
                       <option value="">{t('import.match.none')}</option>
+                      <option value="fixed">{t('import.match.fixed')}</option>
                       {sheet.headers.map((h, i) => (
                         <option key={i} value={i}>
                           {h || t('import.match.column', { n: i + 1 })}
                         </option>
                       ))}
                     </select>
+                    {isFixed && (
+                      <input
+                        value={fixed[f.key] ?? ''}
+                        onChange={(e) => setFixed((x) => ({ ...x, [f.key]: e.target.value }))}
+                        placeholder={t('import.match.fixedPlaceholder')}
+                        aria-label={t('import.match.fixedLabel', { field: fieldLabel(f.key) })}
+                        maxLength={200}
+                        className={cn(INPUT, 'mt-1 h-8')}
+                        data-fixed={f.key}
+                      />
+                    )}
                     {ex && (
                       <span className="text-muted block truncate text-xs" title={ex}>
                         {t('import.match.example', { value: isolate(ex) })}
