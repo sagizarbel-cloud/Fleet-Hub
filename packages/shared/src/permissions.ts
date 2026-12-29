@@ -69,6 +69,7 @@ export const DEFAULT_CARD_LEVELS: Record<PermissionCard, EditLevel> = {
   notes: 'VIEWER',
   workCards: 'EDITOR',
   wiggleTests: 'VIEWER',
+  vehicleDocs: 'EDITOR',
   ownership: 'EDITOR',
   items: 'EDITOR',
   tool: 'EDITOR',

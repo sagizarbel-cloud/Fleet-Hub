@@ -18,7 +18,10 @@ import { readAppSettings } from '../lib/app-settings';
 import { cleanFileName, resolveStored, storeUpload } from '../lib/uploads';
 import { requireUser } from '../plugins/auth';
 
-const KIND_OF: Record<Exclude<AttachmentOwner, 'Vehicle' | 'Document' | 'Quote'>, RecordKind> = {
+const KIND_OF: Record<
+  Exclude<AttachmentOwner, 'Vehicle' | 'Document' | 'Quote' | 'Item' | 'ItemRepair'>,
+  RecordKind
+> = {
   ServiceRecord: 'service',
   Malfunction: 'malfunctions',
   FluidAddition: 'fluids',
@@ -28,6 +31,7 @@ const KIND_OF: Record<Exclude<AttachmentOwner, 'Vehicle' | 'Document' | 'Quote'>
   Note: 'notes',
   WorkCard: 'workCards',
   WiggleTest: 'wiggleTests',
+  VehicleDoc: 'vehicleDocs',
 };
 const MAX_FILES = 10;
 
@@ -57,6 +61,18 @@ async function ownerAllows(
   if (ownerType === 'Document') {
     const d = await db.document.findFirst({ where: { id: ownerId, deletedAt: null } });
     return !!d && (!write || canChangeReceipt(user, d));
+  }
+  // An item's purchase papers and a repair's invoices (2026-12-29): everyone sees them; whoever
+  // may edit the items card adds and removes them.
+  if (ownerType === 'Item' || ownerType === 'ItemRepair') {
+    const found =
+      ownerType === 'Item'
+        ? await db.item.findUnique({ where: { id: ownerId }, select: { id: true } })
+        : await db.itemRepair.findFirst({ where: { id: ownerId, deletedAt: null } });
+    if (!found) return false;
+    if (!write) return true;
+    const { permissions } = await readAppSettings(db as never);
+    return canEditCard(user.role, permissions, 'items');
   }
   if (ownerType === 'Quote') {
     // The quote's own visibility rule: a file on a quote you can't see is "not found".

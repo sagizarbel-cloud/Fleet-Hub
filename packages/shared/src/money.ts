@@ -45,5 +45,9 @@ export const ITEM_KINDS = [
 ] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
+/** How fit for work an item is (2026-12-29, from the fleet's own attachments sheet). */
+export const ITEM_CONDITIONS = ['READY', 'NEEDS_SERVICE', 'OUT_OF_SERVICE'] as const;
+export type ItemCondition = (typeof ITEM_CONDITIONS)[number];
+
 /** Receipt categories whose unlinked receipts count as fuel in the cost columns; the rest count as maintenance. */
 export const FUEL_RECEIPT_CATEGORIES = ['fuel'] as const;

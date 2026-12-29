@@ -102,6 +102,7 @@ export async function vehicleDetail(app: FastifyInstance, user: SessionUser, ser
     lastEvent,
     items,
     fuelLevel,
+    vehicleDocs,
   ] = await Promise.all([
     app.db.serviceRecord.count({ where: live }),
     app.db.malfunction.count({ where: live }),
@@ -180,6 +181,7 @@ export async function vehicleDetail(app: FastifyInstance, user: SessionUser, ser
       where: { vehicleId },
       select: { pct: true, liters: true, at: true, source: true },
     }),
+    app.db.vehicleDoc.count({ where: live }),
   ]);
 
   const { id: _id, type, department, location, supplier, purchasePrice, ...fields } = vehicle;
@@ -235,6 +237,7 @@ export async function vehicleDetail(app: FastifyInstance, user: SessionUser, ser
       contracted,
       wiggleTests,
       lastWiggle,
+      vehicleDocs,
     },
     items: items.map(({ assignments, ...item }) => ({
       ...item,

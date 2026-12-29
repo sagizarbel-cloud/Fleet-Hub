@@ -11,11 +11,18 @@ import {
   WORK_TYPES,
 } from './enums';
 import { wiggleTestBody } from './wiggle';
-import { INSPECTION_KINDS, RECORD_KINDS, SORT_DIRS, type RecordKind } from './records';
+import {
+  INSPECTION_KINDS,
+  RECORD_KINDS,
+  SORT_DIRS,
+  VEHICLE_DOC_KINDS,
+  type RecordKind,
+} from './records';
 import { DESIGNS, DETAIL_VIEWS, FLEET_GROUPINGS, VITAL_KEYS } from './vitals';
 import { ALL_FLEET_COLUMNS, FLEET_GROUP_BY, FLEET_GROUPS } from './fleet';
 import {
   DOCUMENT_KINDS,
+  ITEM_CONDITIONS,
   ITEM_KINDS,
   LINE_CONDITIONS,
   QUOTE_STATUSES,
@@ -129,6 +136,10 @@ export const fluidBody = z.object({
   date: day,
   fluidType: code,
   liters: z.number().gt(0).max(10_000),
+  // Optional reading and who added it (2026-12-29, Tzahi's list).
+  odometerKm: reading,
+  engineHours: reading,
+  performedBy: optText(120),
   notes: optText(500),
 });
 
@@ -204,7 +215,46 @@ export const workCardBody = z.object({
   serviceIds: z.array(z.string().min(1).max(40)).max(50).default([]),
 });
 
-/** A progress update on a malfunction (Revisions 1): what was found or done so far. */
+/** A vehicle's papers (2026-12-29): licence, insurance and so on; the files are its attachments. */
+export const vehicleDocBody = z
+  .object({
+    kind: z.enum(VEHICLE_DOC_KINDS),
+    title: optText(200),
+    number: optText(80),
+    issuedAt: nullable(anyDay),
+    expiresAt: nullable(anyDay),
+    notes: optText(1000),
+  })
+  .refine((v) => !v.issuedAt || !v.expiresAt || v.expiresAt > v.issuedAt, {
+    path: ['expiresAt'],
+    message: 'before_date',
+  });
+
+/** An engine-hours or odometer reading typed in on its own (2026-12-29: from the dashboard). */
+export const usageBody = z.object({
+  value: z.number().int().min(0).max(100_000_000),
+  /** When it was read; now when left out. */
+  at: nullable(day),
+  /** A reading below the current one is refused unless it is marked as a correction. */
+  correction: z.boolean().default(false),
+  note: optText(200),
+});
+export type UsageBody = z.input<typeof usageBody>;
+
+/** A repair of an item (2026-12-29): the item's own history, apart from any vehicle. */
+export const itemRepairBody = z.object({
+  date: day,
+  description: text(1000),
+  doneBy: optText(120),
+  cost: money,
+  notes: optText(1000),
+});
+export type ItemRepairBody = z.input<typeof itemRepairBody>;
+export const itemRepairParams = z.object({
+  id: z.string().min(1).max(40),
+  repairId: z.string().min(1).max(40),
+});
+
 /**
  * A progress update on a malfunction. `author` is the name of who did the work (typed, it may be
  * a mechanic without an account); `resolve` also closes the malfunction (2026-11-22, Sagi), and
@@ -237,6 +287,7 @@ export const RECORD_BODIES = {
   notes: noteBody,
   workCards: workCardBody,
   wiggleTests: wiggleTestBody,
+  vehicleDocs: vehicleDocBody,
 } satisfies Record<RecordKind, z.ZodType>;
 export type RecordBody<K extends RecordKind> = z.input<(typeof RECORD_BODIES)[K]>;
 export type RecordInput<K extends RecordKind> = z.output<(typeof RECORD_BODIES)[K]>;
@@ -275,6 +326,7 @@ export const recordsQuery = z.object({
   mine: flag,
   /** Wiggle tests with at least one X. */
   failed: flag,
+  docKind: z.enum(VEHICLE_DOC_KINDS).optional(),
 });
 export type RecordsQuery = z.input<typeof recordsQuery>;
 
@@ -301,6 +353,9 @@ export const ATTACHMENT_OWNERS = [
   'Note',
   'WorkCard',
   'WiggleTest',
+  'VehicleDoc',
+  'Item',
+  'ItemRepair',
   'Vehicle',
   'Document',
   'Quote',
@@ -446,6 +501,13 @@ export const itemBody = z.object({
   model: optText(80),
   spec: optText(300),
   serial: optText(60),
+  // 2026-12-29: where it is kept when on no vehicle, and how it was bought. Left out = unchanged.
+  location: code.nullish(),
+  purchaseDate: anyDay.nullish(),
+  purchasePrice: z.number().min(0).max(100_000_000).nullish(),
+  vendor: z.string().trim().max(120).nullish(),
+  notes: z.string().trim().max(1000).nullish(),
+  condition: z.enum(ITEM_CONDITIONS).nullish(),
 });
 export type ItemBody = z.input<typeof itemBody>;
 
@@ -455,6 +517,8 @@ export const itemsQuery = z.object({
   vehicle: serial.optional(),
   /** "yard" lists items on no vehicle. */
   where: z.enum(['yard', 'assigned']).optional(),
+  /** Items kept at this place (on no vehicle), 2026-12-29. */
+  location: code.optional(),
   retired: flag,
 });
 

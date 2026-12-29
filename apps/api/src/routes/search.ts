@@ -34,7 +34,7 @@ const veh = { select: { serial: true, type: { select: { code: true } } } } as co
 const RECORDS = [
   { kind: 'service', model: 'serviceRecord', date: 'date', fields: ['description', 'vendor'] },
   { kind: 'malfunctions', model: 'malfunction', date: 'reportedAt', fields: ['description'] },
-  { kind: 'fluids', model: 'fluidAddition', date: 'date', fields: ['notes'] },
+  { kind: 'fluids', model: 'fluidAddition', date: 'date', fields: ['notes', 'performedBy'] },
   { kind: 'fuel', model: 'fuelEntry', date: 'date', fields: ['place', 'fueledBy', 'provider'] },
   { kind: 'movements', model: 'movement', date: 'date', fields: ['contractor', 'notes'] },
   { kind: 'inspections', model: 'inspection', date: 'date', fields: ['inspector', 'notes'] },
@@ -44,6 +44,12 @@ const RECORDS = [
     model: 'workCard',
     date: 'date',
     fields: ['description', 'doneBy', 'place', 'notes'],
+  },
+  {
+    kind: 'vehicleDocs',
+    model: 'vehicleDoc',
+    date: 'createdAt',
+    fields: ['title', 'number', 'notes'],
   },
 ] as const;
 

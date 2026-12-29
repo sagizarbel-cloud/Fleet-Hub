@@ -1,6 +1,18 @@
 import type { FastifyPluginAsync } from 'fastify';
-import type { Prisma } from '@prisma/client';
-import { assignItemBody, idParam, itemBody, itemsQuery } from '@fleet-hub/shared';
+import { Prisma } from '@prisma/client';
+import {
+  assignItemBody,
+  canEditCard,
+  idParam,
+  itemBody,
+  itemRepairBody,
+  itemRepairParams,
+  itemsQuery,
+  type SessionUser,
+} from '@fleet-hub/shared';
+import { itemData } from '../lib/items';
+import { attachmentsFor } from '../lib/records';
+import { readAppSettings } from '../lib/app-settings';
 import { HttpError, parse } from '../lib/http';
 import { requireRole, requireUser } from '../plugins/auth';
 import { requireCard } from '../lib/permissions';
@@ -15,7 +27,19 @@ const itemSelect = {
   spec: true,
   serial: true,
   retiredAt: true,
-  currentVehicle: { select: { serial: true, type: { select: { code: true } } } },
+  purchaseDate: true,
+  purchasePrice: true,
+  vendor: true,
+  notes: true,
+  condition: true,
+  location: { select: { code: true } },
+  currentVehicle: {
+    select: {
+      serial: true,
+      type: { select: { code: true } },
+      location: { select: { code: true } },
+    },
+  },
   assignments: {
     where: { removedAt: null },
     select: { assignedAt: true },
@@ -26,14 +50,45 @@ const itemSelect = {
 const serialize = ({
   currentVehicle,
   assignments,
+  location,
+  purchasePrice,
   ...item
 }: Prisma.ItemGetPayload<{ select: typeof itemSelect }>) => ({
   ...item,
+  purchasePrice: purchasePrice === null ? null : purchasePrice.toNumber(),
+  /** Where it is kept when on no vehicle (2026-12-29). */
+  location: location?.code ?? null,
+  /** Where it is now: its vehicle's place while assigned, else its own. */
+  at: currentVehicle ? (currentVehicle.location?.code ?? null) : (location?.code ?? null),
   vehicle: currentVehicle
     ? { serial: currentVehicle.serial, type: currentVehicle.type.code }
     : null,
   since: assignments[0]?.assignedAt ?? null,
 });
+
+const repairSelect = {
+  id: true,
+  date: true,
+  description: true,
+  doneBy: true,
+  cost: true,
+  notes: true,
+  createdById: true,
+  createdAt: true,
+} satisfies Prisma.ItemRepairSelect;
+const serializeRepair = ({
+  cost,
+  ...r
+}: Prisma.ItemRepairGetPayload<{ select: typeof repairSelect }>) => ({
+  ...r,
+  cost: cost === null ? null : cost.toNumber(),
+});
+
+/** Who may change items follows the "Equipment" card's level (editors by default). */
+async function requireItemsCard(app: { db: Prisma.TransactionClient }, user: SessionUser) {
+  const { permissions } = await readAppSettings(app.db as never);
+  if (!canEditCard(user.role, permissions, 'items')) throw new HttpError(403, 'forbidden');
+}
 
 /** A serial already used by another item is a 409, not a server error. */
 async function uniqueSerial(
@@ -57,10 +112,18 @@ export const itemRoutes: FastifyPluginAsync = async (app) => {
     if (q.kind) and.push({ kind: q.kind });
     if (q.vehicle) and.push({ currentVehicle: { serial: q.vehicle } });
     if (q.where) and.push({ currentVehicleId: q.where === 'yard' ? null : { not: null } });
+    if (q.location) and.push({ currentVehicleId: null, location: { code: q.location } });
     if (q.q) {
       const has = { contains: q.q, mode: 'insensitive' as const };
       and.push({
-        OR: [{ name: has }, { model: has }, { spec: has }, { serial: has }],
+        OR: [
+          { name: has },
+          { model: has },
+          { spec: has },
+          { serial: has },
+          { vendor: has },
+          { notes: has },
+        ],
       });
     }
     const rows = await app.db.item.findMany({
@@ -76,17 +139,39 @@ export const itemRoutes: FastifyPluginAsync = async (app) => {
     const { id } = parse(idParam, req.params);
     const row = await app.db.item.findUnique({ where: { id }, select: itemSelect });
     if (!row) throw new HttpError(404, 'not_found');
-    const history = await app.db.itemAssignment.findMany({
-      where: { itemId: id },
-      orderBy: [{ assignedAt: 'desc' }, { id: 'desc' }],
-      select: {
-        assignedAt: true,
-        removedAt: true,
-        vehicle: { select: { serial: true, type: { select: { code: true } } } },
-      },
-    });
+    const [history, repairs] = await Promise.all([
+      app.db.itemAssignment.findMany({
+        where: { itemId: id },
+        orderBy: [{ assignedAt: 'desc' }, { id: 'desc' }],
+        select: {
+          assignedAt: true,
+          removedAt: true,
+          vehicle: { select: { serial: true, type: { select: { code: true } } } },
+        },
+      }),
+      app.db.itemRepair.findMany({
+        where: { itemId: id, deletedAt: null },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+        select: repairSelect,
+      }),
+    ]);
+    const tx = app.db as unknown as Prisma.TransactionClient;
+    const [files, repairFiles] = await Promise.all([
+      attachmentsFor(tx, 'Item', [id]),
+      attachmentsFor(
+        tx,
+        'ItemRepair',
+        repairs.map((r) => r.id),
+      ),
+    ]);
     return {
       ...serialize(row),
+      /** Purchase papers and other files of the item itself. */
+      attachments: files.get(id) ?? [],
+      repairs: repairs.map((r) => ({
+        ...serializeRepair(r),
+        attachments: repairFiles.get(r.id) ?? [],
+      })),
       history: history.map(({ vehicle, ...h }) => ({
         ...h,
         serial: vehicle.serial,
@@ -98,7 +183,10 @@ export const itemRoutes: FastifyPluginAsync = async (app) => {
   app.post('/', { preHandler: requireEditor }, async (req, reply) => {
     const input = parse(itemBody, req.body);
     await uniqueSerial(app.db, input.serial);
-    const row = await app.db.item.create({ data: input, select: itemSelect });
+    const row = await app.db.item.create({
+      data: await itemData(app.db, input),
+      select: itemSelect,
+    });
     return reply.status(201).send(serialize(row));
   });
 
@@ -108,7 +196,13 @@ export const itemRoutes: FastifyPluginAsync = async (app) => {
     const before = await app.db.item.findUnique({ where: { id }, select: { id: true } });
     if (!before) throw new HttpError(404, 'not_found');
     await uniqueSerial(app.db, input.serial, id);
-    return serialize(await app.db.item.update({ where: { id }, data: input, select: itemSelect }));
+    return serialize(
+      await app.db.item.update({
+        where: { id },
+        data: await itemData(app.db, input),
+        select: itemSelect,
+      }),
+    );
   });
 
   // Retiring takes an item out of the catalog; it must be off every vehicle first.
@@ -219,4 +313,53 @@ export const itemRoutes: FastifyPluginAsync = async (app) => {
       return { ok: true };
     });
   });
+
+  // ---------- Repairs (2026-12-29): each item's own history of repairs ----------
+
+  app.post('/:id/repairs', { preHandler: requireUser }, async (req, reply) => {
+    const { id } = parse(idParam, req.params);
+    const input = parse(itemRepairBody, req.body);
+    await requireItemsCard(app, req.user!);
+    const item = await app.db.item.findUnique({ where: { id }, select: { id: true } });
+    if (!item) throw new HttpError(404, 'not_found');
+    const row = await app.db.itemRepair.create({
+      data: { ...input, itemId: id, createdById: req.user!.id },
+      select: repairSelect,
+    });
+    return reply.status(201).send(serializeRepair(row));
+  });
+
+  app.put('/:id/repairs/:repairId', { preHandler: requireUser }, async (req) => {
+    const { id, repairId } = parse(itemRepairParams, req.params);
+    const input = parse(itemRepairBody, req.body);
+    await requireItemsCard(app, req.user!);
+    const before = await app.db.itemRepair.findFirst({
+      where: { id: repairId, itemId: id, deletedAt: null },
+    });
+    if (!before) throw new HttpError(404, 'not_found');
+    const row = await app.db.itemRepair.update({
+      where: { id: repairId },
+      data: { ...input, updatedById: req.user!.id },
+      select: repairSelect,
+    });
+    return serializeRepair(row);
+  });
+
+  /** Delete marks the repair only; `restore` brings it back (Undo). */
+  for (const [url, deleted] of [
+    ['/:id/repairs/:repairId/delete', true],
+    ['/:id/repairs/:repairId/restore', false],
+  ] as const) {
+    app.post(url, { preHandler: requireUser }, async (req) => {
+      const { id, repairId } = parse(itemRepairParams, req.params);
+      await requireItemsCard(app, req.user!);
+      const before = await app.db.itemRepair.findFirst({ where: { id: repairId, itemId: id } });
+      if (!before || !!before.deletedAt === deleted) throw new HttpError(404, 'not_found');
+      await app.db.itemRepair.update({
+        where: { id: repairId },
+        data: { deletedAt: deleted ? new Date() : null },
+      });
+      return { ok: true };
+    });
+  }
 };

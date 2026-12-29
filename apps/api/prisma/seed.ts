@@ -855,6 +855,88 @@ async function main() {
     }
   }
 
+  // 2026-12-29: items kept in a store (no vehicle) with their purchase, condition and repairs,
+  // a vehicle document, and fluids with the reading and who added them. Fixed values, after
+  // every random draw, so the rest of the fake fleet stays as it was.
+  const depot = await db.location.findUniqueOrThrow({ where: { code: 'central_depot' } });
+  const yardItems = [
+    {
+      kind: 'hydraulic_breaker',
+      name: 'פטיש חציבה 2,600 ק״ג',
+      model: 'HB-2600',
+      serial: 'IT-YARD01',
+      condition: 'READY',
+      price: 48_000,
+      days: 320,
+    },
+    {
+      kind: 'concrete_crusher',
+      name: 'מרסק בטון',
+      model: 'CC-30',
+      serial: 'IT-YARD02',
+      condition: 'NEEDS_SERVICE',
+      price: 61_500,
+      days: 110,
+    },
+  ];
+  for (const d of yardItems) {
+    const item = await db.item.create({
+      data: {
+        kind: d.kind,
+        name: d.name,
+        model: d.model,
+        serial: d.serial,
+        locationId: depot.id,
+        condition: d.condition,
+        purchaseDate: daysAgo(d.days),
+        purchasePrice: new Prisma.Decimal(d.price),
+        vendor: 'ציוד כבד בע״מ',
+      },
+    });
+    await db.itemRepair.create({
+      data: {
+        itemId: item.id,
+        date: daysAgo(Math.round(d.days / 3)),
+        description: d.kind === 'hydraulic_breaker' ? 'הוחלף איזמל' : 'הוחלפו שיני לסת',
+        doneBy: 'מוסך מרכזי',
+        cost: new Prisma.Decimal(d.kind === 'hydraulic_breaker' ? 2_400 : 3_900),
+        createdById: editor!.id,
+      },
+    });
+  }
+  const docVehicle = vehicleIds['EX-101']!;
+  const doc = await db.vehicleDoc.create({
+    data: {
+      vehicleId: docVehicle,
+      kind: 'INSURANCE',
+      title: 'פוליסת ביטוח צמ״ה',
+      number: 'POL-0000-SAMPLE',
+      issuedAt: daysAgo(60),
+      expiresAt: daysAgo(-305),
+      createdById: editor!.id,
+    },
+  });
+  await db.event.create({
+    data: {
+      type: 'VEHICLE_DOC',
+      vehicleId: docVehicle,
+      occurredAt: doc.createdAt,
+      userId: editor!.id,
+      params: { kind: 'INSURANCE', title: doc.title },
+      sourceType: 'VehicleDoc',
+      sourceId: doc.id,
+    },
+  });
+  const latestFluid = await db.fluidAddition.findFirst({
+    where: { vehicleId: docVehicle },
+    orderBy: { date: 'desc' },
+  });
+  if (latestFluid)
+    await db.fluidAddition.update({
+      where: { id: latestFluid.id },
+      data: { performedBy: 'צוות שטח', engineHours: null },
+    });
+
   // Two shared fleet-table views (SPEC 5.4).
   const viewSettings = (v: Partial<FleetViewSettings>) =>
     ({ ...DEFAULT_FLEET_VIEW, ...v }) as unknown as Prisma.InputJsonObject;

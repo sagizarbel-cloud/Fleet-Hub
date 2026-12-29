@@ -61,6 +61,9 @@ enum EventType {
   RECORD_EDITED
   RECORD_DELETED
   RECORD_RESTORED
+  /// An engine-hours or odometer reading typed in on its own (2026-12-29: from the dashboard).
+  USAGE_UPDATED
+  VEHICLE_DOC
 }
 
 enum MalfunctionSeverity {
@@ -143,6 +146,7 @@ model Location {
   vehicles  Vehicle[]
   movesFrom Movement[] @relation("MovementFrom")
   movesTo   Movement[] @relation("MovementTo")
+  items     Item[]
 }
 
 model VehicleType {
@@ -266,6 +270,8 @@ model Vehicle {
   fuelLevel       FuelLevel?
   fuelReadings    FuelLevelReading[]
   connections     TelematicsDevice[]
+  vehicleDocs     VehicleDoc[]
+  usageReadings   UsageReading[]
 
   @@index([typeId])
   @@index([departmentId])
@@ -436,6 +442,10 @@ model FluidAddition {
   fluidTypeId String
   fluidType   FluidType @relation(fields: [fluidTypeId], references: [id])
   liters      Decimal   @db.Decimal(8, 2)
+  /// Optional reading when it was added, and who added it (2026-12-29, Tzahi's list).
+  odometerKm  Int?
+  engineHours Int?
+  performedBy String?
   notes       String?
   createdById String?
   /// Values of the admin-defined extra fields (c1..c8), by key (2026-11-22: every card).
@@ -638,11 +648,41 @@ model Item {
   retiredAt        DateTime?
   currentVehicleId String?
   currentVehicle   Vehicle?         @relation("CurrentVehicle", fields: [currentVehicleId], references: [id])
+  /// Where the item is kept when it is on no vehicle (2026-12-29); a vehicle's own place wins while assigned.
+  locationId       String?
+  location         Location?        @relation(fields: [locationId], references: [id])
+  purchaseDate     DateTime?
+  purchasePrice    Decimal?         @db.Decimal(12, 2)
+  vendor           String?
+  notes            String?
+  /// READY, NEEDS_SERVICE or OUT_OF_SERVICE (ITEM_CONDITIONS); null = not set.
+  condition        String?
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
   assignments      ItemAssignment[]
+  repairs          ItemRepair[]
 
   @@index([currentVehicleId])
+  @@index([locationId])
+}
+
+/// A repair or service of an item (2026-12-29): its own history, apart from any vehicle.
+model ItemRepair {
+  id          String    @id @default(cuid())
+  itemId      String
+  item        Item      @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  date        DateTime
+  description String
+  doneBy      String?
+  cost        Decimal?  @db.Decimal(12, 2)
+  notes       String?
+  createdById String?
+  updatedById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  @@index([itemId, date])
 }
 
 model ItemAssignment {
@@ -656,6 +696,49 @@ model ItemAssignment {
 
   @@index([itemId, assignedAt])
   @@index([vehicleId])
+}
+
+/// A vehicle's papers (2026-12-29): licence, insurance policy and the like, with the files attached.
+model VehicleDoc {
+  id          String    @id @default(cuid())
+  vehicleId   String
+  vehicle     Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  /// One of VEHICLE_DOC_KINDS (shared), kept as text so the list can grow without a migration.
+  kind        String
+  title       String?
+  number      String?
+  issuedAt    DateTime?
+  expiresAt   DateTime?
+  notes       String?
+  createdById String?
+  custom      Json?
+  updatedById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  @@index([vehicleId, createdAt])
+}
+
+/// Every engine-hours or odometer reading typed in by hand, with who and when (2026-12-29).
+model UsageReading {
+  id          String   @id @default(cuid())
+  vehicleId   String
+  vehicle     Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  /// When the reading was taken.
+  at          DateTime
+  odometerKm  Int?
+  engineHours Int?
+  /// The value before this reading, for the history ("from 1,200 to 1,250").
+  previous    Int?
+  /// quick (dashboard), form (vehicle form), record (a service, fill-up or work card)
+  source      String
+  userId      String?
+  /// Why or from where, e.g. "after the 1000 h service".
+  note        String?
+  createdAt   DateTime @default(now())
+
+  @@index([vehicleId, at])
 }
 
 // ---------- Money ----------

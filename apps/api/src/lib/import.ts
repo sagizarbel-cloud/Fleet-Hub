@@ -14,6 +14,7 @@ import {
   type RecordKind,
   type SessionUser,
 } from '@fleet-hub/shared';
+import { itemData } from './items';
 import { HttpError, issueCode } from './http';
 import { createRecord, KINDS, type VehicleRef } from './records';
 import { refreshStatus } from './status';
@@ -284,6 +285,7 @@ const SAME_RECORD: Record<RecordKind, string[]> = {
   notes: ['body'],
   workCards: ['description'],
   wiggleTests: [],
+  vehicleDocs: ['kind'],
 };
 
 async function vehicleRefOf(tx: Tx, serial: string): Promise<VehicleRef | null> {
@@ -484,7 +486,7 @@ async function importItem(ctx: Ctx, values: Values): Promise<Omit<RowResult, 'ro
       });
   let action: ImportAction = 'duplicate';
   if (!item) {
-    item = await tx.item.create({ data: input });
+    item = await tx.item.create({ data: await itemData(tx, input) });
     action = 'create';
   }
   // An item in the yard goes onto the sheet's vehicle; one already on a vehicle stays put.

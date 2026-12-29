@@ -272,6 +272,23 @@ export async function saveVehicle(
   } else if (changed.length) {
     await noteVehicleUpdate(tx, id, user.id, changed, opts.importRunId ?? null);
   }
+  // A meter typed in the form joins the readings history with who and when (2026-12-29).
+  const b = before as unknown as Record<string, number | null> | null;
+  for (const field of ['engineHours', 'odometerKm'] as const) {
+    const value = input[field];
+    if (value === null || value === undefined) continue;
+    if (b ? !changed.includes(field) : false) continue;
+    await tx.usageReading.create({
+      data: {
+        vehicleId: id,
+        at: now,
+        [field]: value,
+        previous: b?.[field] ?? null,
+        source: opts.importRunId ? 'import' : 'form',
+        userId: user.id,
+      },
+    });
+  }
   if (input.startCode !== undefined && (before ? true : input.startCode !== null))
     await tx.auditLog.create({
       data: {

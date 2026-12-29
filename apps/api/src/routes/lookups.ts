@@ -91,7 +91,7 @@ export const lookupRoutes: FastifyPluginAsync = async (app) => {
         select: { [field]: true },
         take: 200,
       }) as Promise<Record<string, string>[]>;
-    const [places, fueledBy, providers, users, suppliers] = await Promise.all([
+    const [places, fueledBy, providers, users, suppliers, fluidBy] = await Promise.all([
       recent('place'),
       recent('fueledBy'),
       recent('provider'),
@@ -101,12 +101,21 @@ export const lookupRoutes: FastifyPluginAsync = async (app) => {
         orderBy: { name: 'asc' },
       }),
       app.db.supplier.findMany({ select: { name: true }, orderBy: { name: 'asc' } }),
+      // Who added fluids (2026-12-29) is typed from the same list of people.
+      app.db.fluidAddition.findMany({
+        where: { deletedAt: null, performedBy: { not: null } },
+        distinct: ['performedBy'],
+        orderBy: { date: 'desc' },
+        select: { performedBy: true },
+        take: 200,
+      }),
     ]);
     const uniq = (...lists: string[][]) => [...new Set(lists.flat().filter(Boolean))];
     return {
       place: uniq(places.map((r) => r.place!)),
       fueledBy: uniq(
         fueledBy.map((r) => r.fueledBy!),
+        fluidBy.map((r) => r.performedBy!),
         users.map((u) => u.name),
       ),
       provider: uniq(
