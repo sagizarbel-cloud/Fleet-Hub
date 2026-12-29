@@ -100,10 +100,12 @@ export const WIGGLE_RESULTS = ['PASS', 'FAIL'] as const;
 export type WiggleResult = (typeof WIGGLE_RESULTS)[number];
 
 /**
- * A wiggle test as the form sends it. The server checks that every item of the vehicle's
- * checklist has an answer; the date is when it is saved.
+ * A wiggle test (the weekly treatment, טיפול שבועי, since 2026-12-29) as the form sends it. The
+ * server checks that every item of the vehicle's checklist has an answer; the date is when it
+ * is saved. The inspector is whoever did the check, typed by name (Sagi, 2026-12-29).
  */
 export const wiggleTestBody = z.object({
+  inspector: z.string().trim().min(1, { message: 'required' }).max(120),
   results: z
     .partialRecord(z.enum(WIGGLE_ITEMS), z.enum(WIGGLE_RESULTS))
     .refine((r) => Object.keys(r).length > 0, { message: 'required' }),

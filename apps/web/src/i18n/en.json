@@ -110,7 +110,7 @@
       "documents": "Receipts and quotes",
       "notes": "Notes",
       "workCards": "Work cards",
-      "wiggleTests": "Wiggle tests",
+      "wiggleTests": "Weekly services",
       "vehicleDocs": "Vehicle documents",
       "transports": "Transports"
     },
@@ -194,8 +194,8 @@
     "WORK_CARD_by": "Work card ({{performer}}, {{by}}): {{description}}",
     "MALFUNCTION_PROGRESS": "Malfunction progress: {{progress}}",
     "TOOL_CHANGED": "Tool changed: {{from}} → {{to}}",
-    "WIGGLE_TEST": "Wiggle test: all OK",
-    "WIGGLE_TEST_failed": "Wiggle test, not OK: {{items}}",
+    "WIGGLE_TEST": "Weekly service: all OK",
+    "WIGGLE_TEST_failed": "Weekly service, not OK: {{items}}",
     "USAGE_UPDATED": "Engine hours updated: {{from}} → {{to}}",
     "USAGE_UPDATED_first": "Engine hours set: {{to}}",
     "USAGE_UPDATED_km": "Odometer updated: {{from}} → {{to}}",
@@ -283,13 +283,13 @@
         "inspections": "Inspection",
         "notes": "Note",
         "workCards": "Work card",
-        "wiggleTests": "Wiggle test",
+        "wiggleTests": "Weekly service",
         "vehicleDocs": "Vehicle document",
         "transports": "Transport"
       },
       "workCards": "Work cards",
       "contracted": "Contracted work",
-      "wiggleTests": "Wiggle tests",
+      "wiggleTests": "Weekly services",
       "wiggleLast": "Last {{when}}",
       "wiggleLastIssues": "Last {{when}} · X: {{count}}",
       "wiggleNone": "Not done yet",
@@ -1071,9 +1071,9 @@
       "free": "Also allow typing another value"
     },
     "wiggle": {
-      "title": "Wiggle test",
-      "hint": "Which vehicle types take a wiggle test, and which cameras it checks. Steering, sensors, communications, fluids, mechanical and hydraulic tools are on every list.",
-      "none": "No wiggle test",
+      "title": "Weekly service",
+      "hint": "Which vehicle types take a weekly service, and which cameras it checks. Steering, sensors, communications, fluids, mechanical and hydraulic tools are on every list.",
+      "none": "No weekly service",
       "profile": {
         "loader": "Loader (front, back, left, right and cab cameras)",
         "excavator": "Tracked excavator (with front-down camera)",
@@ -1555,11 +1555,11 @@
     "howTo": "Tap V or X, or on the keyboard press V or Y for V, X or N for X. Controller: the logo button once for V, twice fast for X.",
     "markAllOk": "All V",
     "answerAll": "Every item needs a V or an X.",
-    "notForType": "This vehicle type takes no wiggle test.",
+    "notForType": "This vehicle type takes no weekly service.",
     "otherProblems": "Other problems",
-    "otherProblemsHint": "Optional. Anything else found during the test.",
+    "otherProblemsHint": "Optional. Anything else found during the check.",
     "doneAt": "Done at",
-    "doneBy": "Done by",
+    "doneBy": "Saved by",
     "result": "Result",
     "allOk": "All OK",
     "failedCount": "Not OK: {{count}}",
@@ -1568,8 +1568,8 @@
     "offer": "Items marked X: {{count}}. Report a malfunction?",
     "offerReport": "Report a malfunction",
     "offerSkip": "Not now",
-    "malfunctionText": "Wiggle test, not OK: {{items}}",
-    "malfunctionTextNotes": "Wiggle test, not OK: {{items}}\n{{notes}}",
+    "malfunctionText": "Weekly service, not OK: {{items}}",
+    "malfunctionTextNotes": "Weekly service, not OK: {{items}}\n{{notes}}",
     "answer": {
       "vx": {
         "PASS": "V",
@@ -1612,7 +1612,9 @@
       "off": "No controller seen yet. Pressing one of its buttons connects it.",
       "change": "Use another button",
       "learning": "Press the controller button to use…"
-    }
+    },
+    "inspector": "Inspector",
+    "inspectorHint": "Who did the check. Starts with the signed-in name."
   },
   "play": {
     "hint": "Throw a vehicle, or tap one to drive it",

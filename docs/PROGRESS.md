@@ -13,6 +13,14 @@
 
 - Sagi's ask: remove and add back dashboard sections (e.g. Current fuel), resize them, saved per user. In Arrange panels each dashboard section has a remove button (crossed-out eye); a removed one stays in its place as a slim bar with "Add back" while arranging, and isn't drawn (or loaded) otherwise. Saved with the account's panel layout (`hidden` in the layout JSON, no migration); Reset to default brings everything back. A wide column left empty gives the other the full width. Vehicle page panels can't be removed (only the dashboard was asked for). Resizing (column width, list heights) was already there from 2026-11-22 and checked on desktop and phone.
 
+### Wiggle test becomes the weekly service (טיפול שבועי) — 2026-12-29
+
+- Sagi's ask: rename the "בדיקת טלטול" tab to "טיפול שבועי", with the inspector's name and every check instruction marked. Shown as "Weekly service" in English; the code keeps the `wiggleTests` name so stored data and links don't change.
+- New required "Inspector" (שם הבודק) field, filled with the signed-in user's name and changeable (the inspector may have no account). Shown in the history table, report and Excel; searched. Tests saved before this show their creator as the inspector. "Done by" became "Saved by".
+- Every item of the checklist was already required (V or X each, server-checked); kept, as is the "All V" button.
+- Database: additive only (migration `20261229213000_weekly_treatment_inspector`: one nullable column), no existing row touched.
+- Also fixed the fleet export e2e list, which was missing the "Transports" sheet.
+
 ### Home server install, part 1 — 2026-12-29
 
 - Sagi's home server is the Fleet Hub server for now, at fleet-hub-tfi.com through a Cloudflare Tunnel. `deploy/docker-compose.tunnel.yml` adds the tunnel, keeps all data under `DATA_DIR`, and backs up nightly with a checked, undoable restore (`deploy/backup/backup.sh`).

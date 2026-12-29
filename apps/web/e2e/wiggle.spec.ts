@@ -64,6 +64,12 @@ test.describe('wiggle test', () => {
     await sheet.getByRole('button', { name: 'Save' }).click();
     await expect(sheet.getByText('Every item needs a V or an X.')).toBeVisible();
 
+    // Weekly service (2026-12-29): the inspector's name starts as the signed-in user's and is
+    // required.
+    const inspector = sheet.getByLabel('Inspector');
+    await expect(inspector).not.toHaveValue('');
+    await inspector.fill('');
+
     await page.getByTestId('wiggle-all-ok').click();
     await list.locator('[data-item=cameraBack] [data-result=FAIL]').click();
     await expect(list.locator('[data-item=cameraBack] [data-result=FAIL]')).toHaveAttribute(
@@ -72,11 +78,15 @@ test.describe('wiggle test', () => {
     );
     await sheet.getByLabel('Other problems').fill(note);
     await sheet.getByRole('button', { name: 'Save' }).click();
+    await expect(sheet).toBeVisible();
+    await inspector.fill('Dana Test');
+    await sheet.getByRole('button', { name: 'Save' }).click();
     await expect(sheet).toBeHidden();
 
     const row = page.getByTestId('record-table').locator('tr', { hasText: note });
     await expect(row).toContainText('Not OK: 1');
     await expect(row).toContainText('Back camera');
+    await expect(row).toContainText('Dana Test');
 
     // An X: the editor is offered a malfunction report, its text filled in.
     await page.getByTestId('wiggle-report').click();
@@ -88,7 +98,7 @@ test.describe('wiggle test', () => {
     await row.locator('td').first().getByRole('button').click();
     const report = page.getByTestId('record-report');
     await expect(report).toContainText('Cab camera');
-    await expect(report).toContainText('Wiggle test, not OK: Back camera');
+    await expect(report).toContainText('Weekly service, not OK: Back camera');
     await page.keyboard.press('Escape');
 
     // Only the tests with an X, then the export of this vehicle's history.
@@ -103,7 +113,8 @@ test.describe('wiggle test', () => {
       expect.arrayContaining([
         'Done at',
         'Result',
-        'Done by',
+        'Inspector',
+        'Saved by',
         'Steers correctly both ways',
         'Cab camera',
         'Fluids',

@@ -412,8 +412,8 @@ model WorkCard {
   @@index([performedBy])
 }
 
-/// A wiggle test (Sagi, 2026-11-08): a V / X check of a heavy machine's steering, cameras,
-/// LiDARs and communications by the user who did it, with an optional note.
+/// A wiggle test (Sagi, 2026-11-08), shown as the weekly treatment since 2026-12-29: a V / X
+/// check of a heavy machine's steering, cameras, sensors and fluids, with an optional note.
 model WiggleTest {
   id          String    @id @default(cuid())
   vehicleId   String
@@ -427,6 +427,9 @@ model WiggleTest {
   /// How many items failed, for sorting and the summary.
   failCount   Int
   notes       String?
+  /// Who did the check, typed on the form (Sagi, 2026-12-29); may not have an account.
+  /// Null on tests saved before then: their creator did them.
+  inspector   String?
   createdById String?
   /// Values of the admin-defined extra fields (c1..c8), by key (2026-11-22: every card).
   custom      Json?
