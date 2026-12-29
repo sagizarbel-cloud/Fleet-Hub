@@ -8,9 +8,17 @@ import {
   itemRepairBody,
   itemRepairParams,
   itemsQuery,
+  itemTransportParams,
+  transportBody,
   type SessionUser,
 } from '@fleet-hub/shared';
 import { itemData } from '../lib/items';
+import {
+  itemTransportData,
+  syncItemLocation,
+  transportSelect,
+  serializeTransport,
+} from '../lib/transports';
 import { attachmentsFor } from '../lib/records';
 import { readAppSettings } from '../lib/app-settings';
 import { HttpError, parse } from '../lib/http';
@@ -139,7 +147,7 @@ export const itemRoutes: FastifyPluginAsync = async (app) => {
     const { id } = parse(idParam, req.params);
     const row = await app.db.item.findUnique({ where: { id }, select: itemSelect });
     if (!row) throw new HttpError(404, 'not_found');
-    const [history, repairs] = await Promise.all([
+    const [history, repairs, transports] = await Promise.all([
       app.db.itemAssignment.findMany({
         where: { itemId: id },
         orderBy: [{ assignedAt: 'desc' }, { id: 'desc' }],
@@ -154,14 +162,24 @@ export const itemRoutes: FastifyPluginAsync = async (app) => {
         orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         select: repairSelect,
       }),
+      app.db.transport.findMany({
+        where: { itemId: id, deletedAt: null },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+        select: transportSelect,
+      }),
     ]);
     const tx = app.db as unknown as Prisma.TransactionClient;
-    const [files, repairFiles] = await Promise.all([
+    const [files, repairFiles, transportFiles] = await Promise.all([
       attachmentsFor(tx, 'Item', [id]),
       attachmentsFor(
         tx,
         'ItemRepair',
         repairs.map((r) => r.id),
+      ),
+      attachmentsFor(
+        tx,
+        'Transport',
+        transports.map((r) => r.id),
       ),
     ]);
     return {
@@ -171,6 +189,11 @@ export const itemRoutes: FastifyPluginAsync = async (app) => {
       repairs: repairs.map((r) => ({
         ...serializeRepair(r),
         attachments: repairFiles.get(r.id) ?? [],
+      })),
+      /** Its transports (2026-12-29: the transport log), newest first. */
+      transports: transports.map((r) => ({
+        ...serializeTransport(r),
+        attachments: transportFiles.get(r.id) ?? [],
       })),
       history: history.map(({ vehicle, ...h }) => ({
         ...h,
@@ -358,6 +381,66 @@ export const itemRoutes: FastifyPluginAsync = async (app) => {
       await app.db.itemRepair.update({
         where: { id: repairId },
         data: { deletedAt: deleted ? new Date() : null },
+      });
+      return { ok: true };
+    });
+  }
+
+  // ---------- Transports (2026-12-29): the transport log's entries for an item ----------
+
+  app.post('/:id/transports', { preHandler: requireUser }, async (req, reply) => {
+    const { id } = parse(idParam, req.params);
+    const input = parse(transportBody, req.body);
+    await requireItemsCard(app, req.user!);
+    const item = await app.db.item.findUnique({ where: { id }, select: { id: true } });
+    if (!item) throw new HttpError(404, 'not_found');
+    const row = await app.db.$transaction(async (tx) => {
+      const created = await tx.transport.create({
+        data: { ...(await itemTransportData(tx, input)), itemId: id, createdById: req.user!.id },
+        select: transportSelect,
+      });
+      await syncItemLocation(tx, id);
+      return created;
+    });
+    return reply.status(201).send(serializeTransport(row));
+  });
+
+  app.put('/:id/transports/:transportId', { preHandler: requireUser }, async (req) => {
+    const { id, transportId } = parse(itemTransportParams, req.params);
+    const input = parse(transportBody, req.body);
+    await requireItemsCard(app, req.user!);
+    const before = await app.db.transport.findFirst({
+      where: { id: transportId, itemId: id, deletedAt: null },
+    });
+    if (!before) throw new HttpError(404, 'not_found');
+    const row = await app.db.$transaction(async (tx) => {
+      const updated = await tx.transport.update({
+        where: { id: transportId },
+        data: { ...(await itemTransportData(tx, input)), updatedById: req.user!.id },
+        select: transportSelect,
+      });
+      await syncItemLocation(tx, id);
+      return updated;
+    });
+    return serializeTransport(row);
+  });
+
+  /** Delete marks the transport only; `restore` brings it back (Undo). */
+  for (const [url, deleted] of [
+    ['/:id/transports/:transportId/delete', true],
+    ['/:id/transports/:transportId/restore', false],
+  ] as const) {
+    app.post(url, { preHandler: requireUser }, async (req) => {
+      const { id, transportId } = parse(itemTransportParams, req.params);
+      await requireItemsCard(app, req.user!);
+      const before = await app.db.transport.findFirst({ where: { id: transportId, itemId: id } });
+      if (!before || !!before.deletedAt === deleted) throw new HttpError(404, 'not_found');
+      await app.db.$transaction(async (tx) => {
+        await tx.transport.update({
+          where: { id: transportId },
+          data: { deletedAt: deleted ? new Date() : null },
+        });
+        await syncItemLocation(tx, id);
       });
       return { ok: true };
     });

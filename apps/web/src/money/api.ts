@@ -17,6 +17,7 @@ import type {
   ReceiptBody,
   ReceiptState,
   RecordKind,
+  TransportBody,
 } from '@fleet-hub/shared';
 import { api } from '@/lib/api';
 import { uploadFiles, type Attachment } from '@/vehicle/records/api';
@@ -334,6 +335,8 @@ export interface ItemDetail extends Item {
   history: { serial: string; type: string; assignedAt: string; removedAt: string | null }[];
   attachments: Attachment[];
   repairs: ItemRepair[];
+  /** Its transports (2026-12-29: the transport log), newest first. */
+  transports: Transport[];
 }
 export type ItemFilters = Partial<
   Record<'q' | 'kind' | 'vehicle' | 'where' | 'retired' | 'location', string>
@@ -427,5 +430,106 @@ export function useItemMove() {
         json: action === 'assign' ? { vehicle } : {},
       }),
     onSuccess: () => refreshMoney(qc),
+  });
+}
+
+// ---------- Transport log (2026-12-29) ----------
+
+export interface Transport {
+  id: string;
+  date: string;
+  fromLocation: string | null;
+  toLocation: string;
+  contractor: string | null;
+  cost: number | null;
+  durationHours: number | null;
+  distanceKm: number | null;
+  notes: string | null;
+  createdById: string | null;
+  createdAt: string;
+  attachments: Attachment[];
+}
+export interface TransportLogRow extends Transport {
+  vehicle: VehicleTag | null;
+  item: { id: string; name: string; serial: string | null; kind: ItemKind } | null;
+  by: string | null;
+  canChange: boolean;
+}
+export interface TransportLog {
+  total: number;
+  totalCost: number;
+  totalKm: number;
+  canAdd: { vehicle: boolean; item: boolean };
+  transports: TransportLogRow[];
+}
+export type TransportFilters = Partial<
+  Record<'q' | 'target' | 'vehicle' | 'item' | 'location' | 'from' | 'to', string>
+>;
+/** What a transport is of: a vehicle by its serial, or an item by its id. */
+export type TransportTarget = { vehicle: string } | { item: string };
+
+export const useTransportLog = (filters: TransportFilters) =>
+  useQuery({
+    queryKey: ['transports', filters],
+    queryFn: () => api<TransportLog>(`/transports?${qs(filters)}`),
+    placeholderData: (prev) => prev,
+  });
+
+const transportUrl = (target: TransportTarget, id?: string) =>
+  'vehicle' in target
+    ? `/vehicles/${enc(target.vehicle)}/records/transports${id ? `/${enc(id)}` : ''}`
+    : `/items/${enc(target.item)}/transports${id ? `/${enc(id)}` : ''}`;
+
+/**
+ * Add or change a transport, then upload its files. A vehicle's goes through its records (so
+ * it lands in the vehicle's history); an item's through the item.
+ */
+export function useSaveTransport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      target,
+      id,
+      body,
+      files,
+    }: {
+      target: TransportTarget;
+      id?: string;
+      body: TransportBody;
+      files: File[];
+    }) => {
+      const res = await api<{ id?: string; item?: { id: string } }>(transportUrl(target, id), {
+        method: id ? 'PUT' : 'POST',
+        json: body,
+      });
+      const savedId = res.item?.id ?? res.id ?? id;
+      if (files.length && savedId) await uploadFiles('Transport', savedId, files);
+      return savedId;
+    },
+    onSuccess: () =>
+      Promise.all([qc.invalidateQueries({ queryKey: ['transports'] }), refreshMoney(qc)]),
+  });
+}
+
+/** Delete (deleted: true) or Undo (deleted: false). */
+export function useDeleteTransport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      target,
+      id,
+      deleted,
+    }: {
+      target: TransportTarget;
+      id: string;
+      deleted: boolean;
+    }) =>
+      'vehicle' in target
+        ? api(transportUrl(target, id) + (deleted ? '' : '/restore'), {
+            method: deleted ? 'DELETE' : 'POST',
+          })
+        : api(`${transportUrl(target, id)}/${deleted ? 'delete' : 'restore'}`, { method: 'POST' }),
+    onSuccess: () =>
+      Promise.all([qc.invalidateQueries({ queryKey: ['transports'] }), refreshMoney(qc)]),
   });
 }
