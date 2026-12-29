@@ -18,7 +18,7 @@ const req = (
 ) => app.inject({ method, url, headers: { cookie, origin: ORIGIN }, payload });
 
 async function machine(engineHours: number | null = 1_000) {
-  const serial = `LF-${++seq}`;
+  const serial = `LX-${++seq}`;
   const type = await app.db.vehicleType.findUniqueOrThrow({ where: { code: 'lf_machine' } });
   await app.db.vehicle.create({
     data: { serial, make: 'Test', model: 'Digger', typeId: type.id, engineHours },

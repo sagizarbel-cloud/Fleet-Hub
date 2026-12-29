@@ -13,7 +13,8 @@
     "receipts": "קבלות",
     "quotes": "הצעות מחיר",
     "equipment": "אביזרים וכלי עבודה",
-    "settings": "הגדרות"
+    "settings": "הגדרות",
+    "transports": "יומן הובלות"
   },
   "topbar": {
     "search": "חיפוש כלים, רשומות, קבצים, עמודים או פעולות",
@@ -110,7 +111,8 @@
       "notes": "הערות",
       "workCards": "כרטיסי עבודה",
       "wiggleTests": "בדיקות טלטול",
-      "vehicleDocs": "מסמכי רכב"
+      "vehicleDocs": "מסמכי רכב",
+      "transports": "הובלות"
     },
     "filters": {
       "label": "סינון הצי",
@@ -199,7 +201,10 @@
     "USAGE_UPDATED_km": "עדכון ק״מ: {{from}} ← {{to}}",
     "USAGE_UPDATED_km_first": "עדכון ק״מ: {{to}}",
     "VEHICLE_DOC": "נוסף מסמך: {{kind}}",
-    "VEHICLE_DOC_titled": "נוסף מסמך: {{kind}}, {{title}}"
+    "VEHICLE_DOC_titled": "נוסף מסמך: {{kind}}, {{title}}",
+    "TRANSPORT": "הובלה: {{from}} ← {{to}}",
+    "TRANSPORT_to": "הובלה אל {{to}}",
+    "TRANSPORT_by": "{{text}}, על ידי {{contractor}}"
   },
   "fuel": {
     "title": "מפלס דלק נוכחי",
@@ -279,7 +284,8 @@
         "notes": "הערה",
         "workCards": "כרטיס עבודה",
         "wiggleTests": "בדיקת טלטול",
-        "vehicleDocs": "מסמך רכב"
+        "vehicleDocs": "מסמך רכב",
+        "transports": "הובלה"
       },
       "workCards": "כרטיסי עבודה",
       "contracted": "עבודות קבלן",
@@ -287,7 +293,8 @@
       "wiggleLast": "אחרונה {{when}}",
       "wiggleLastIssues": "אחרונה {{when}} · X: {{count}}",
       "wiggleNone": "עוד לא בוצעה",
-      "vehicleDocs": "מסמכי רכב"
+      "vehicleDocs": "מסמכי רכב",
+      "transports": "הובלות"
     },
     "copy": "לחיצה להעתקה",
     "copied": "הועתק",
@@ -1704,6 +1711,30 @@
       "form": "טופס הכלי",
       "record": "מתוך רשומה",
       "import": "ייבוא"
+    }
+  },
+  "transports": {
+    "title": "הובלות",
+    "hint": "כל ההובלות של כלים ואביזרים במקום אחד. כל הובלה נשמרת גם בהיסטוריה של הכלי או האביזר.",
+    "add": "הוספת הובלה",
+    "search": "חיפוש מוביל, הערות, מספר סידורי",
+    "what": "מה הובל",
+    "target": {
+      "vehicle": "כלי",
+      "item": "אביזר",
+      "vehicles": "כלים",
+      "items": "אביזרים"
+    },
+    "pickVehicle": "כלי",
+    "pickItem": "אביזר",
+    "place": "מקום (מוצא או יעד)",
+    "distanceKm": "מרחק, ק״מ",
+    "totals": "הובלות: {{count}} · עלות {{cost}} · {{km}} ק״מ",
+    "empty": "עדיין אין הובלות.",
+    "none": "עדיין אין הובלות.",
+    "deleted": "ההובלה נמחקה",
+    "error": {
+      "same": "היעד חייב להיות שונה מהמוצא."
     }
   }
 }

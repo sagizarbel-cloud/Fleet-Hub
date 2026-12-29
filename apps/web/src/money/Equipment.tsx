@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { lookupName, useDashboard, useLookups } from '@/fleet/data';
 import { UndoProvider } from '@/vehicle/records/Undo';
 import { ItemRepairs } from './ItemRepairs';
+import { ItemTransports } from '@/transports/TransportLog';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { prefersReducedMotion } from '@/lib/motion';
@@ -331,6 +332,7 @@ function ItemSheet({
             )}
           </div>
           <ItemRepairs item={i} canEdit={canItems} ctx={ctx} />
+          <ItemTransports item={i} canEdit={canItems} ctx={ctx} />
         </div>
       )}
     </Sheet>

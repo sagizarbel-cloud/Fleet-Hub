@@ -663,6 +663,92 @@ export const KIND_UI: Record<RecordKind, KindUi> = {
     ],
     defaults: ({ location }) => ({ date: today(), fromLocation: location ?? '' }),
   },
+  // 2026-12-29: the transport log's entries for this vehicle; also listed on the log page.
+  transports: {
+    ownerType: 'Transport',
+    dateKey: 'date',
+    searchable: true,
+    fields: [
+      dateField(),
+      {
+        key: 'fromLocation',
+        label: 'records.col.from',
+        type: 'select',
+        options: lookupOptions('locations'),
+        addable: 'locations',
+      },
+      {
+        key: 'toLocation',
+        label: 'records.col.to',
+        type: 'select',
+        required: true,
+        options: lookupOptions('locations'),
+        addable: 'locations',
+      },
+      {
+        key: 'contractor',
+        label: 'records.col.contractor',
+        type: 'text',
+        suggest: 'provider',
+        hint: 'records.field.contractorHint',
+      },
+      costField,
+      { key: 'durationHours', label: 'records.col.duration', type: 'number', step: 1 },
+      { key: 'distanceKm', label: 'records.col.distance', type: 'number' },
+      notesField,
+    ],
+    columns: [
+      dateCol('date', 'records.col.date'),
+      {
+        key: 'fromLocation',
+        header: 'records.col.from',
+        kind: 'text',
+        value: (r, ctx) => lookupText('locations', r.fromLocation, ctx),
+      },
+      {
+        key: 'toLocation',
+        header: 'records.col.to',
+        kind: 'text',
+        value: (r, ctx) => lookupText('locations', r.toLocation, ctx),
+      },
+      textCol('contractor', 'records.col.contractor'),
+      moneyCol(),
+      {
+        key: 'durationHours',
+        header: 'records.col.duration',
+        kind: 'number',
+        value: (r) => n(r.durationHours),
+        text: (r, ctx) => {
+          const v = n(r.durationHours);
+          return v === null ? '' : ctx.t('vehicle.units.hours', { value: ctx.number(v, 1) });
+        },
+        minor: true,
+      },
+      {
+        key: 'distanceKm',
+        header: 'records.col.distance',
+        kind: 'number',
+        value: (r) => n(r.distanceKm),
+        text: (r, ctx) => {
+          const v = n(r.distanceKm);
+          return v === null ? '' : ctx.t('vehicle.units.km', { value: ctx.number(v) });
+        },
+        numFmt: '#,##0',
+        minor: true,
+        report: true,
+      },
+      textCol('notes', 'records.col.notes', { kind: 'long', minor: true }),
+    ],
+    filters: [
+      {
+        key: 'location',
+        label: 'records.filter.location',
+        type: 'select',
+        options: lookupOptions('locations'),
+      },
+    ],
+    defaults: ({ location }) => ({ date: today(), fromLocation: location ?? '' }),
+  },
   inspections: {
     ownerType: 'Inspection',
     dateKey: 'date',

@@ -19,6 +19,9 @@ const QuotesPage = lazy(() => import('@/money/Quotes').then((m) => ({ default: m
 const EquipmentPage = lazy(() =>
   import('@/money/Equipment').then((m) => ({ default: m.EquipmentPage })),
 );
+const TransportLogPage = lazy(() =>
+  import('@/transports/TransportLog').then((m) => ({ default: m.TransportLogPage })),
+);
 const MONEY_PAGES = { receipts: ReceiptsPage, quotes: QuotesPage, equipment: EquipmentPage };
 const SettingsPage = lazy(() =>
   import('@/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
@@ -75,6 +78,14 @@ const router = createBrowserRouter([
           ),
         };
       }),
+      {
+        path: AREA_ROUTES.transports.path,
+        element: (
+          <Suspense>
+            <TransportLogPage />
+          </Suspense>
+        ),
+      },
       ...SETTINGS.map(([section, path]) => ({
         path,
         element: (

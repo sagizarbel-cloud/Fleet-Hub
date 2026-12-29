@@ -19,10 +19,19 @@ export function LocationField({
   value,
   error,
   onChange,
+  id = FIELD_ID,
+  label,
+  required,
+  testId,
 }: {
   value: string;
   error?: string;
   onChange: (code: string) => void;
+  /** Other forms (the transport log, 2026-12-29) give it their own id and label. */
+  id?: string;
+  label?: string;
+  required?: boolean;
+  testId?: string;
 }) {
   const { t, i18n } = useTranslation();
   const { data: lookups } = useLookups();
@@ -65,9 +74,15 @@ export function LocationField({
 
   return (
     <div className="space-y-2">
-      <Labeled id={FIELD_ID} label={t('vehicleForm.field.location')} error={error}>
+      <Labeled
+        id={id}
+        label={label ?? t('vehicleForm.field.location')}
+        required={required}
+        error={error}
+      >
         <select
-          {...errorProps(FIELD_ID, error)}
+          {...errorProps(id, error)}
+          data-testid={testId}
           value={adding ? NEW : value}
           onChange={(e) => {
             if (e.target.value === NEW) {

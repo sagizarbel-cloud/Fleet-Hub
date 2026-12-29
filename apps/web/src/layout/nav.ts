@@ -1,4 +1,13 @@
-import { Gauge, Receipt, FileText, Settings, Table2, Wrench, type LucideIcon } from 'lucide-react';
+import {
+  Gauge,
+  Receipt,
+  FileText,
+  Settings,
+  Table2,
+  Truck,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
 
 export const AREAS = [
   'dashboard',
@@ -6,6 +15,7 @@ export const AREAS = [
   'receipts',
   'quotes',
   'equipment',
+  'transports',
   'settings',
 ] as const;
 export type Area = (typeof AREAS)[number];
@@ -16,5 +26,6 @@ export const AREA_ROUTES: Record<Area, { path: string; icon: LucideIcon }> = {
   receipts: { path: '/receipts', icon: Receipt },
   quotes: { path: '/quotes', icon: FileText },
   equipment: { path: '/equipment', icon: Wrench },
+  transports: { path: '/transports', icon: Truck },
   settings: { path: '/settings', icon: Settings },
 };
