@@ -28,6 +28,14 @@
 - Fleet table column "Left to service" (next service − current): orange at 100 h / 1,000 km or less, red at 50 h / 500 km or less.
 - Tests: api `laptop-fixes.test.ts`, web `fleet/table/model.test.ts`.
 
+### Import tested on the real fleet sheet — 2026-12-29
+
+- Sagi's real workbook (kept out of the repo) wouldn't open at all: a formula that left text in a date-formatted cell read as an invalid date and failed the whole file ("Couldn't read this file"). Such cells now read as blank.
+- Its words now read: "באגר" and the pickup models written as the type ("היילקס", "מוסו", "סילברדו") find their types; a new vehicle with no model column takes the type as written as its model, and a known pickup model names its make; "ציוות" is the department and "אחריות" the person responsible (not the warranty); "הושלם" is resolved; "ללא" and "-" are blank; "32895 נכון ל-1/12" reads as 32895.
+- One "ק״מ / שע״מ" column goes to km or engine hours by each vehicle's type; "טיפול הבא" may be a date or a reading (`nextService`). Places, departments, fluid and fuel types the lists lack are added by the import and listed in the dry run. A trailer's chassis number needn't be a 17-character VIN.
+- Matching: the longest partial header match is placed first; a serial column with no header (or Google's "Column 4") is found from its values; an older, shorter header row above the real one is passed over; rows of unticked checkboxes are skipped; machinery plates (6 digits) find their vehicle.
+- Tests: api `import.test.ts` ("a fleet sheet with its own words"), web `readSheet.test.ts`.
+
 ### Windows laptop install, CSV import — 2026-11-25
 
 - Sagi (2026-11-25): run the site on the Windows laptop that holds the vehicle records until the company server is ready, then import those records. `pnpm package:windows` builds one zip with Node, PostgreSQL 16 and the site; it installs per user (no admin, internet or Docker), with Fleet Hub / Stop / Back up shortcuts, start at sign-in and data in `%LOCALAPPDATA%\FleetHub\data`. See `docs/WINDOWS.md`. The api serves the web build itself when `WEB_DIR` is set (no Caddy on the laptop).
@@ -281,6 +289,7 @@ Round 3 (Sagi, 2026-11-05):
 - Phone version for Tzahi synced with the laptop: waits for the server (Sagi, 2026-12-29)
 - Photo-style vehicles keep their photo when a tool is set (only the drawings change); live engine hours from the ingest are not added to the hours history
 
+- Import, from the real fleet sheet (2026-12-29): a service history laid out with one column per vehicle (unpivot it); the engine-hours log as its own target (with the hours history); fluids' hours and "done by" columns; malfunction category and handler; the transposed technical spec tab; the vehicle × item checklist tab; consumables as receipts; extra columns (fuel code, fuel card, status, readiness) into admin extra fields; a car type for SUVs such as a Tiguan
 - Windows laptop: moving its data to the server needs a `pg_dump` (the bundled PostgreSQL has no client tools); opening the laptop's site from other devices on the office network (firewall rule, non-secure cookies over plain http); old .xls files in the import (save as .xlsx or CSV for now)
 
 - Current fuel: a tank size per vehicle (litres ↔ percent when only one is sent); a fill-up record setting the level to full; a low-fuel alert or timeline entry when a live level crosses 20%; a fuel level chart from the reading history; more live values (location) through the same ingest (engine hours done 2026-11-22)

@@ -159,7 +159,7 @@ describe('items: own place, condition, purchase and repairs', () => {
     const res = await req('POST', '/api/items', editor, {
       kind: 'hydraulic_breaker',
       name: 'Breaker LF',
-      serial: `LF-AT-${++seq}`,
+      serial: `LX-AT-${++seq}`,
       location: 'lf_store',
       purchaseDate: isoDay(-100),
       purchasePrice: 42_000,

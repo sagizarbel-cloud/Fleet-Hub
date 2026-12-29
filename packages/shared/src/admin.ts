@@ -196,7 +196,8 @@ export const vehicleBody = z
     startCode: z.string().trim().min(1).max(40).nullable().optional(),
   })
   .superRefine((v, ctx) => {
-    if (v.category === 'ROAD' && v.vin && !VIN_PATTERN.test(v.vin))
+    // Trailers carry a local chassis number, not a 17-character VIN (seen in the real fleet sheet).
+    if (v.category === 'ROAD' && v.type !== 'trailer' && v.vin && !VIN_PATTERN.test(v.vin))
       ctx.addIssue({ code: 'custom', path: ['vin'], message: 'vin' });
     if (v.licenseNo && !plateOk(v.licenseNo, v.category))
       ctx.addIssue({ code: 'custom', path: ['licenseNo'], message: 'plate' });
