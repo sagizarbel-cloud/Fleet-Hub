@@ -1,7 +1,14 @@
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import type { Prisma } from '@prisma/client';
 import multipart from '@fastify/multipart';
-import { listQuery, serialParam, vehiclePictureParams } from '@fleet-hub/shared';
+import {
+  canEditField,
+  listQuery,
+  serialParam,
+  usageBody,
+  vehiclePictureParams,
+} from '@fleet-hub/shared';
+import { refreshStatus } from '../lib/status';
 import { decryptStartCode } from '@fleet-hub/shared/crypto';
 import { HttpError, parse } from '../lib/http';
 import { cleanFileName, storePicture } from '../lib/uploads';
@@ -204,4 +211,98 @@ export const vehicleRoutes: FastifyPluginAsync<{
       return { code };
     },
   );
+
+  // ---------- Engine hours / odometer on their own (2026-12-29, Tzahi's list) ----------
+
+  /** The readings history, newest first: when, what, the value before, who. */
+  app.get('/:serial/usage', { preHandler: requireUser }, async (req) => {
+    const { serial } = parse(serialParam, req.params);
+    const v = await app.db.vehicle.findUnique({
+      where: { serial },
+      select: { id: true, type: { select: { usageUnit: true } } },
+    });
+    if (!v) throw new HttpError(404, 'not_found');
+    const unit = v.type.usageUnit;
+    const rows = await app.db.usageReading.findMany({
+      where: { vehicleId: v.id, [unit === 'KM' ? 'odometerKm' : 'engineHours']: { not: null } },
+      orderBy: [{ at: 'desc' }, { createdAt: 'desc' }],
+      take: 200,
+    });
+    const userIds = [...new Set(rows.map((r) => r.userId).filter((x): x is string => !!x))];
+    const users = await app.db.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, name: true },
+    });
+    const nameOf = new Map(users.map((u) => [u.id, u.name]));
+    return {
+      unit,
+      readings: rows.map((r) => ({
+        id: r.id,
+        at: r.at,
+        value: unit === 'KM' ? r.odometerKm : r.engineHours,
+        previous: r.previous,
+        source: r.source,
+        note: r.note,
+        by: r.userId ? (nameOf.get(r.userId) ?? null) : null,
+      })),
+    };
+  });
+
+  /**
+   * A new reading, typed on the dashboard without opening the vehicle form. Who may do it follows
+   * the engine hours (or odometer) field's level. A lower reading is refused unless it is marked
+   * as a correction.
+   */
+  app.post('/:serial/usage', { preHandler: requireUser }, async (req, reply) => {
+    const { serial } = parse(serialParam, req.params);
+    const input = parse(usageBody, req.body);
+    const user = req.user!;
+    return app.db.$transaction(async (tx) => {
+      const v = await tx.vehicle.findUnique({
+        where: { serial },
+        select: {
+          id: true,
+          odometerKm: true,
+          engineHours: true,
+          type: { select: { usageUnit: true } },
+        },
+      });
+      if (!v) throw new HttpError(404, 'not_found');
+      const field = v.type.usageUnit === 'KM' ? 'odometerKm' : 'engineHours';
+      const { permissions } = await readAppSettings(tx);
+      if (!canEditField(user.role, permissions, field)) throw new HttpError(403, 'forbidden');
+      const previous = v[field];
+      if (previous !== null && input.value < previous && !input.correction)
+        throw Object.assign(new HttpError(400, 'validation_failed'), {
+          issues: [{ path: 'value', code: 'below_current' }],
+        });
+      const at = input.at ?? new Date();
+      await tx.vehicle.update({ where: { id: v.id }, data: { [field]: input.value } });
+      const row = await tx.usageReading.create({
+        data: {
+          vehicleId: v.id,
+          at,
+          [field]: input.value,
+          previous,
+          source: 'quick',
+          note: input.note,
+          userId: user.id,
+        },
+      });
+      await tx.event.create({
+        data: {
+          type: 'USAGE_UPDATED',
+          vehicleId: v.id,
+          occurredAt: at,
+          userId: user.id,
+          params: { unit: v.type.usageUnit, from: previous, to: input.value, note: input.note },
+          sourceType: 'UsageReading',
+          sourceId: row.id,
+        },
+      });
+      await refreshStatus(tx, v.id, user.id);
+      void reply.status(201);
+      return { value: input.value, previous };
+    });
+  });
 };

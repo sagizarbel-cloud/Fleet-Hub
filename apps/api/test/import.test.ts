@@ -357,3 +357,126 @@ describe('sheets kept by hand', () => {
     expect((await commit('movements', moves)).json().results[0].action).toBe('create');
   });
 });
+
+// The layout of a real fleet sheet (2026-12-29), with made-up values: no make or model column,
+// trade words for the type, one "km / hours" column, a next service as a reading, and places
+// the lists don't have yet.
+describe('a fleet sheet with its own words', () => {
+  beforeAll(async () => {
+    for (const t of [
+      { code: 'tracked_excavator', nameEn: 'Tracked excavator', nameHe: 'מחפר זחלי' },
+      { code: 'pickup', nameEn: 'Pickup', nameHe: 'טנדר' },
+      { code: 'trailer', nameEn: 'Equipment trailer', nameHe: 'נגרר ציוד' },
+    ])
+      await app.db.vehicleType.upsert({
+        where: { code: t.code },
+        update: {},
+        create: {
+          ...t,
+          category: t.code === 'tracked_excavator' ? 'EQUIPMENT' : 'ROAD',
+          usageUnit: t.code === 'tracked_excavator' ? 'HOURS' : 'KM',
+        },
+      });
+  });
+
+  it('reads it, adds the new places, and puts each reading where the type counts it', async () => {
+    const headers = [
+      'סוג רכב',
+      'שלדה',
+      'רישוי',
+      'Column 4',
+      'מיקום',
+      'ק"מ / שע"מ נוכחי',
+      'ק"מ / שע"מ לטיפול הבא',
+      'אחריות',
+      'קמ',
+    ];
+    const rows: Cell[][] = [
+      ['באגר', 'FAKEPIN01', '901-001', 'FS1', 'אתר בדיקה חדש', 1500, 2000, null, null],
+      [
+        'היילקס',
+        null,
+        '90100104',
+        'FS2',
+        'אתר בדיקה חדש',
+        30_000,
+        40_000,
+        'בודק',
+        '30500 נכון ל-1/12',
+      ],
+      ['נגרר סגור', 'FAKE123', '901-01-104', 'FS3', '-', null, null, null, null],
+    ];
+    const body = {
+      fileName: 'fleet.xlsx',
+      sheet: 'Sheet1',
+      headers,
+      mapping: guessMapping('vehicles', headers, rows),
+      rows,
+    };
+    expect(body.mapping).toMatchObject({
+      serial: 3,
+      type: 0,
+      usage: 5,
+      nextService: 6,
+      operatorName: 7,
+      odometerKm: 8,
+    });
+    expect(body.mapping.warrantyExpiry).toBeNull();
+    const res = (await commit('vehicles', { ...body, fixed: { make: 'Test' } })).json();
+    expect(res.counts).toMatchObject({ created: 3, errors: 0 });
+    expect(res.newValues).toEqual([{ list: 'locations', name: 'אתר בדיקה חדש' }]);
+    const find = (serial: string) =>
+      app.db.vehicle.findUniqueOrThrow({
+        where: { serial },
+        include: { type: true, location: true },
+      });
+    const [digger, pickup, trailer] = [await find('FS1'), await find('FS2'), await find('FS3')];
+    expect(digger).toMatchObject({
+      engineHours: 1500,
+      nextServiceHours: 2000,
+      odometerKm: null,
+      model: 'באגר',
+    });
+    expect(digger.type.code).toBe('tracked_excavator');
+    expect(digger.location?.nameHe).toBe('אתר בדיקה חדש');
+    // A km column beside the shared one wins; the remark after the number is dropped.
+    expect(pickup).toMatchObject({
+      odometerKm: 30_500,
+      nextServiceKm: 40_000,
+      operatorName: 'בודק',
+    });
+    expect(pickup.type.code).toBe('pickup');
+    // A trailer's chassis number isn't a 17-character VIN, and "-" is no place.
+    expect(trailer).toMatchObject({ vin: 'FAKE123', locationId: null });
+    expect(trailer.type.code).toBe('trailer');
+  });
+
+  it('skips rows of unticked checkboxes, adds a fluid it lacks, and reads "ללא" as no vehicle', async () => {
+    const fluids = sheet(
+      'fluids',
+      ["מס' רישוי / מס''ד", 'תאריך', 'סוג שמן', 'כמות'],
+      [
+        ['FS1', '2026-11-02', 'נוזל בדיקה', '10 ליטר'],
+        [null, null, null, false],
+      ],
+    );
+    const res = (await commit('fluids', fluids)).json();
+    expect(res.results.map((r: { action: string }) => r.action)).toEqual(['create']);
+    expect(res.newValues).toEqual([{ list: 'fluidTypes', name: 'נוזל בדיקה' }]);
+    const items = sheet(
+      'equipment',
+      ['מס"ד פנימי', 'סוג אביזר', 'מספר סידורי יצרן', 'צמוד לכלי (אופציונלי)'],
+      [['FT-01', 'פטיש חציבה', 'FAKE-SN-1', 'ללא']],
+    );
+    expect((await commit('equipment', items)).json().counts).toMatchObject({
+      created: 1,
+      errors: 0,
+    });
+    const item = await app.db.item.findFirstOrThrow({ where: { serial: 'FAKE-SN-1' } });
+    expect(item).toMatchObject({
+      name: 'FT-01',
+      kind: 'hydraulic_breaker',
+      currentVehicleId: null,
+    });
+  });
+});

@@ -7,7 +7,9 @@ import {
   Droplet,
   FileMinus2,
   FilePlus2,
+  FileBadge,
   Fuel,
+  Gauge,
   Hammer,
   Package,
   Pencil,
@@ -25,6 +27,7 @@ import {
   EXCAVATOR_TOOLS,
   type ExcavatorTool,
   RECORD_KINDS,
+  VEHICLE_DOC_KINDS,
   VEHICLE_FIELDS,
   type EventType,
   type VehicleField,
@@ -46,6 +49,7 @@ export const EVENT_GROUPS = {
       'RECORD_DELETED',
       'RECORD_RESTORED',
       'TOOL_CHANGED',
+      'USAGE_UPDATED',
     ],
   },
   service: { icon: Wrench, types: ['SERVICE'] },
@@ -66,6 +70,7 @@ export const EVENT_GROUPS = {
   inspections: { icon: ClipboardCheck, types: ['INSPECTION'] },
   items: { icon: Package, types: ['ITEM_ASSIGNED', 'ITEM_REMOVED'] },
   documents: { icon: ReceiptText, types: ['DOCUMENT_ADDED', 'QUOTE_LINKED', 'QUOTE_UNLINKED'] },
+  vehicleDocs: { icon: FileBadge, types: ['VEHICLE_DOC'] },
   notes: { icon: StickyNote, types: ['NOTE_ADDED'] },
 } satisfies Record<string, { icon: LucideIcon; types: EventType[] }>;
 export type EventGroup = keyof typeof EVENT_GROUPS;
@@ -82,6 +87,7 @@ const OWN_ICON: Partial<Record<EventType, LucideIcon>> = {
   RECORD_DELETED: Trash2,
   RECORD_RESTORED: Undo2,
   TOOL_CHANGED: Hammer,
+  USAGE_UPDATED: Gauge,
 };
 
 export const EVENT_ICON = Object.fromEntries(
@@ -255,6 +261,32 @@ export function describeEvent(
           names,
         ),
       });
+    }
+    case 'USAGE_UPDATED': {
+      // "Engine hours updated: 1,200 → 1,250 h", with the note when there is one.
+      const km = p.unit === 'KM';
+      const value = (v: unknown) =>
+        t(km ? 'vehicle.units.km' : 'vehicle.units.hours', {
+          value: numberFormat(lang === 'he' ? 'he-IL' : 'en-IL').format(num(v)),
+        });
+      const text =
+        p.from === null || p.from === undefined
+          ? t(km ? 'events.USAGE_UPDATED_km_first' : 'events.USAGE_UPDATED_first', {
+              to: value(p.to),
+            })
+          : t(km ? 'events.USAGE_UPDATED_km' : 'events.USAGE_UPDATED', {
+              from: value(p.from),
+              to: value(p.to),
+            });
+      return str(p.note) ? `${text} · ${isolate(str(p.note))}` : text;
+    }
+    case 'VEHICLE_DOC': {
+      const kind = (VEHICLE_DOC_KINDS as readonly string[]).includes(str(p.kind))
+        ? t(`vehicleDoc.kind.${str(p.kind) as (typeof VEHICLE_DOC_KINDS)[number]}`)
+        : '';
+      return str(p.title)
+        ? t('events.VEHICLE_DOC_titled', { kind, title: isolate(str(p.title)) })
+        : t('events.VEHICLE_DOC', { kind });
     }
     case 'VEHICLE_CREATED':
     case 'NOTE_ADDED':

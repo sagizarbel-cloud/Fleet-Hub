@@ -65,6 +65,8 @@ export const EVENT_TYPES = [
   'RECORD_EDITED',
   'RECORD_DELETED',
   'RECORD_RESTORED',
+  'USAGE_UPDATED',
+  'VEHICLE_DOC',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
@@ -74,9 +76,22 @@ export type WorkType = (typeof WORK_TYPES)[number];
 export const WORK_PERFORMERS = ['IN_HOUSE', 'CONTRACTED'] as const;
 export type WorkPerformer = (typeof WORK_PERFORMERS)[number];
 
-/** Revisions 1: tools an excavator's arm can carry; the drawing shows the current one. */
-/** Excavator tools the fleet uses (Sagi, 2026-11-05); more can be added with their drawing. */
-export const EXCAVATOR_TOOLS = ['bucket', 'hammer'] as const;
+/**
+ * Tools an excavator's arm can carry (Revisions 1); the drawing shows the current one. Bucket and
+ * hammer from Sagi, 2026-11-05.
+ * More since 2026-12-29 (Tzahi's list): each has its own drawing. Stored as text on the vehicle,
+ * so adding one needs no migration.
+ */
+export const EXCAVATOR_TOOLS = [
+  'bucket',
+  'hammer',
+  'ditchBucket',
+  'ripper',
+  'grapple',
+  'crusher',
+  'compactor',
+  'auger',
+] as const;
 export type ExcavatorTool = (typeof EXCAVATOR_TOOLS)[number];
 /** Vehicle types whose arm takes a tool. */
 export const TOOL_TYPES = ['tracked_excavator', 'wheeled_excavator'] as const;

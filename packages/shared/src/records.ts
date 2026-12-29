@@ -12,6 +12,7 @@ export const RECORD_KINDS = [
   'notes',
   'workCards',
   'wiggleTests',
+  'vehicleDocs',
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
@@ -29,7 +30,23 @@ export const RECORD_SORTS = {
   notes: ['createdAt'],
   workCards: ['date', 'cost', 'laborHours'],
   wiggleTests: ['date', 'failCount'],
+  vehicleDocs: ['createdAt', 'expiresAt', 'kind'],
 } as const satisfies Record<RecordKind, readonly string[]>;
+
+/**
+ * Kinds of vehicle papers (2026-12-29, Tzahi's list: "licence, insurance and so on"). Stored as
+ * text, so adding one here needs no migration.
+ */
+export const VEHICLE_DOC_KINDS = [
+  'LICENSE',
+  'INSURANCE',
+  'INSPECTOR',
+  'PURCHASE',
+  'WARRANTY',
+  'MANUAL',
+  'OTHER',
+] as const;
+export type VehicleDocKind = (typeof VEHICLE_DOC_KINDS)[number];
 
 export const SORT_DIRS = ['asc', 'desc'] as const;
 

@@ -32,7 +32,7 @@ export const FLEET_COLUMNS = {
   ],
   status: ['status', 'readiness', 'openIssues', 'lastActivity'],
   usage: ['usage', 'economy30', 'lastFuel', 'lastFluid', 'fluids12m'],
-  maintenance: ['nextService', 'lastService', 'services12m'],
+  maintenance: ['nextService', 'serviceLeft', 'lastService', 'services12m'],
   compliance: ['nextExpiry', 'annualTest', 'insurance', 'safetyCheck'],
   ownership: ['warrantyExpiry', 'purchaseDate', 'supplier', 'purchasePrice'],
   equipment: ['items'],
@@ -43,6 +43,13 @@ export const ALL_FLEET_COLUMNS = FLEET_GROUPS.flatMap((g) => FLEET_COLUMNS[g]) a
 
 export const FLEET_GROUP_BY = ['none', 'type', 'department'] as const;
 export type FleetGroupBy = (typeof FLEET_GROUP_BY)[number];
+
+/**
+ * Hours left to the next service that turn the fleet table's "Left to service" orange, then red
+ * (Tzahi, 2026-12-29: 100 h and 50 h). Odometer vehicles use ten times as many km.
+ */
+export const SERVICE_LEFT_WARN = { HOURS: 100, KM: 1_000 } as const;
+export const SERVICE_LEFT_BAD = { HOURS: 50, KM: 500 } as const;
 
 /** Days ahead that count as "due soon" for the filter and the countdown colours. */
 export const DUE_SOON_DAYS = 30;
@@ -83,6 +90,7 @@ export const DEFAULT_FLEET_VIEW: FleetViewSettings = {
     'openIssues',
     'usage',
     'nextService',
+    'serviceLeft',
     'nextExpiry',
     'annualTest',
     'insurance',

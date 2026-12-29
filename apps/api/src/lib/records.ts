@@ -42,7 +42,8 @@ type ModelName =
   | 'inspection'
   | 'note'
   | 'workCard'
-  | 'wiggleTest';
+  | 'wiggleTest'
+  | 'vehicleDoc';
 
 export interface VehicleRef {
   id: string;
@@ -55,6 +56,8 @@ export interface VehicleRef {
 interface Ctx {
   tx: Tx;
   vehicle: VehicleRef;
+  /** Who is writing, for the readings history. */
+  userId?: string | null;
 }
 
 export interface ListFilters {
@@ -73,6 +76,7 @@ export interface ListFilters {
   mine: boolean;
   /** Wiggle tests with at least one X. */
   failed?: boolean;
+  docKind?: string;
 }
 
 interface KindConfig<K extends RecordKind> {
@@ -127,8 +131,21 @@ async function bumpUsage(
     data.odometerKm = input.odometerKm;
   if (input.engineHours !== null && input.engineHours > (ctx.vehicle.engineHours ?? -1))
     data.engineHours = input.engineHours;
-  if (Object.keys(data).length)
+  if (Object.keys(data).length) {
     await ctx.tx.vehicle.update({ where: { id: ctx.vehicle.id }, data });
+    // Kept in the readings history with who and when (2026-12-29).
+    await ctx.tx.usageReading.create({
+      data: {
+        vehicleId: ctx.vehicle.id,
+        at: new Date(),
+        odometerKm: data.odometerKm as number | undefined,
+        engineHours: data.engineHours as number | undefined,
+        previous: data.odometerKm !== undefined ? ctx.vehicle.odometerKm : ctx.vehicle.engineHours,
+        source: 'record',
+        userId: ctx.userId ?? null,
+      },
+    });
+  }
 }
 
 const EXPIRY_FIELD = {
@@ -183,7 +200,7 @@ export const KINDS: { [K in RecordKind]: KindConfig<K> } = {
     sourceType: 'FluidAddition',
     dateField: 'date',
     createType: 'FLUID_ADDED',
-    search: ['notes'],
+    search: ['notes', 'performedBy'],
     include: { fluidType: { select: { code: true } } },
     data: async ({ fluidType, ...rest }, ctx) => ({
       ...rest,
@@ -191,6 +208,10 @@ export const KINDS: { [K in RecordKind]: KindConfig<K> } = {
     }),
     params: (row) => ({ fluid: code(row.fluidType), liters: num(row.liters) as number }),
     filters: (f) => (f.fluid ? [{ fluidType: { code: f.fluid } }] : []),
+    // A reading typed with the fluids raises the vehicle's meter, as a fill-up does (2026-12-29).
+    after: async (ctx, input) => {
+      if (input) await bumpUsage(ctx, input);
+    },
   },
   fuel: {
     model: 'fuelEntry',
@@ -337,6 +358,16 @@ export const KINDS: { [K in RecordKind]: KindConfig<K> } = {
       failed: wiggleFailed((row.results ?? {}) as Record<string, string>),
     }),
     filters: (f) => (f.failed ? [{ failCount: { gt: 0 } }] : []),
+  },
+  vehicleDocs: {
+    model: 'vehicleDoc',
+    sourceType: 'VehicleDoc',
+    dateField: 'createdAt',
+    createType: 'VEHICLE_DOC',
+    search: ['title', 'number', 'notes'],
+    data: async (input) => input,
+    params: (row) => ({ kind: row.kind as string, title: (row.title as string | null) ?? null }),
+    filters: (f) => (f.docKind ? [{ kind: f.docKind }] : []),
   },
 };
 
@@ -671,7 +702,7 @@ export async function createRecord<K extends RecordKind>(
   custom?: unknown,
 ) {
   const cfg = KINDS[kind] as KindConfig<K>;
-  const ctx = { tx, vehicle };
+  const ctx = { tx, vehicle, userId: user.id };
   const extra =
     custom === undefined ? {} : { custom: await keepDefinedCustom(tx, kind, user, custom) };
   const row = await delegate(tx, kind).create({
@@ -717,7 +748,7 @@ export async function updateRecord<K extends RecordKind>(
   custom?: unknown,
 ) {
   const cfg = KINDS[kind] as KindConfig<K>;
-  const ctx = { tx, vehicle };
+  const ctx = { tx, vehicle, userId: user.id };
   const before = await findRow(tx, kind, vehicle, id);
   if (before.deletedAt) throw new HttpError(404, 'not_found');
   const { permissions } = await readAppSettings(tx);

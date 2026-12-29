@@ -32,6 +32,8 @@ import {
   groupRows,
   normalizeSettings,
   sameSettings,
+  serviceLeft,
+  serviceLeftTone,
   sortRows,
   visibleColumns,
   type FleetColumnDef,
@@ -96,6 +98,27 @@ function Cell({ col, row, ctx }: { col: FleetColumnDef; row: FleetRow; ctx: Form
         {row.statusOverride && (
           <span className="text-muted text-xs">({ctx.t('vehicle.override.manual')})</span>
         )}
+      </span>
+    );
+  }
+  if (col.key === 'serviceLeft') {
+    const left = serviceLeft(row);
+    if (left === null) return <span className="text-muted">—</span>;
+    const tone = serviceLeftTone(row);
+    const value = ctx.t(row.usageUnit === 'KM' ? 'vehicle.units.km' : 'vehicle.units.hours', {
+      value: ctx.number(Math.abs(left)),
+    });
+    return (
+      <span
+        className={cn(
+          'num inline-flex items-center rounded px-1.5 py-0.5 font-medium',
+          tone === 'bad' && 'bg-bad/15 text-bad',
+          tone === 'warn' && 'bg-warn/15 text-warn',
+        )}
+        data-tone={tone ?? 'ok'}
+        data-testid="service-left"
+      >
+        {left < 0 ? ctx.t('fleet.serviceLeft.over', { value }) : value}
       </span>
     );
   }

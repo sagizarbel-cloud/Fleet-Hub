@@ -14,6 +14,8 @@ import {
   filterRows,
   groupRows,
   isDueSoon,
+  serviceLeft,
+  serviceLeftTone,
   sortRows,
   visibleColumns,
   type FleetRow,
@@ -226,5 +228,23 @@ describe('fleet table model', () => {
       // The odometer cell stays empty for a machine counted in engine hours.
       ['WL-1', 'שופל', undefined, 4_000],
     );
+  });
+});
+
+describe('hours left to service (2026-12-29)', () => {
+  const machine = (engineHours: number | null, nextServiceHours: number | null) =>
+    vehicle({ usageUnit: 'HOURS', engineHours, nextServiceHours });
+  it('is the difference, orange at 100 h or less and red at 50 h or less', () => {
+    expect(serviceLeft(machine(1_888, 1_970))).toBe(82);
+    expect(serviceLeftTone(machine(1_420, 1_900))).toBeNull();
+    expect(serviceLeftTone(machine(1_800, 1_900))).toBe('warn');
+    expect(serviceLeftTone(machine(1_851, 1_900))).toBe('bad');
+    expect(serviceLeftTone(machine(1_950, 1_900))).toBe('bad');
+    expect(serviceLeft(machine(null, 1_900))).toBeNull();
+  });
+  it('uses ten times as many km for odometer vehicles', () => {
+    const car = vehicle({ odometerKm: 39_100, nextServiceKm: 40_000 });
+    expect(serviceLeft(car)).toBe(900);
+    expect(serviceLeftTone(car)).toBe('warn');
   });
 });
