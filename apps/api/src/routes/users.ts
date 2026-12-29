@@ -113,8 +113,14 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
     const { id } = parse(idParam, req.params);
     const me = req.user!;
     return app.db.$transaction(async (tx) => {
-      const user = await tx.user.findUnique({ where: { id }, select: { id: true, active: true } });
+      const user = await tx.user.findUnique({
+        where: { id },
+        select: { id: true, active: true, email: true },
+      });
       if (!user) throw new HttpError(404, 'not_found');
+      // Otherwise another admin could take over a data owner's approval by resetting the password.
+      if (app.bulk.isOwner(user.email) && !app.bulk.isOwner(me.email))
+        throw new HttpError(403, 'owner_only');
       if (!user.active) throw new HttpError(409, 'user_inactive');
       await tx.auditLog.create({
         data: {

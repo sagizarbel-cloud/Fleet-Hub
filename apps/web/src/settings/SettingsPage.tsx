@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, NavLink } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
+  ArchiveRestore,
   Asterisk,
   FileSpreadsheet,
   ListChecks,
@@ -23,6 +24,7 @@ import { PermissionsAdmin } from './PermissionsAdmin';
 import { WiggleTypes } from './WiggleTypes';
 import { ReportLogo } from './ReportLogo';
 import { UsersAdmin } from './UsersAdmin';
+import { BackupsAdmin } from './BackupsAdmin';
 import { ConnectionsAdmin } from './ConnectionsAdmin';
 import { SETTINGS_PATHS, SETTINGS_SECTIONS, type SettingsSection } from './paths';
 
@@ -39,6 +41,7 @@ const ICONS: Record<SettingsSection, LucideIcon> = {
   report: Printer,
   users: Users,
   import: FileSpreadsheet,
+  backups: ArchiveRestore,
   live: Radio,
 };
 const SECTIONS = Object.fromEntries(
@@ -103,6 +106,7 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
         {section === 'permissions' && <PermissionsAdmin />}
         {section === 'report' && <ReportLogo />}
         {section === 'users' && <UsersAdmin />}
+        {section === 'backups' && <BackupsAdmin />}
         {section === 'live' && <ConnectionsAdmin />}
         {section === 'import' && (
           <Suspense fallback={<SettingsSkeleton />}>

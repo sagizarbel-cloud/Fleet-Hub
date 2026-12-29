@@ -379,3 +379,22 @@ export function missingFuelFields(
     (f) => required[f] && (input[f] === null || input[f] === undefined || input[f] === ''),
   );
 }
+
+// ---------- Backups and bulk changes (Sagi, 2026-12-29) ----------
+
+/** A backup folder's name, as deploy/backup/backup.sh makes it. */
+export const backupName = z.string().regex(/^\d{4}-\d{2}-\d{2}-\d{6}_[a-z]+_[A-Za-z0-9-]*$/);
+export const backupParams = z.object({ name: backupName });
+/** Bulk changes ask for the signed-in data owner's password again. */
+export const approvalBody = z.object({ password: z.string().min(1).max(200) });
+
+export interface BackupInfo {
+  name: string;
+  at: string;
+  kind: 'nightly' | 'snapshot';
+  /** Why it was taken: `daily`, `manual`, `before-import`, `before-restore`, … */
+  reason: string;
+  /** Who asked for it; null for the nightly ones. */
+  by: string | null;
+  files: number;
+}

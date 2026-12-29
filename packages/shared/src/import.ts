@@ -538,6 +538,8 @@ export const importBody = z.object({
   /** Field key → one value for every row, for a field the sheet has no column for. */
   fixed: z.record(z.string().max(40), z.string().trim().max(200)).optional(),
   rows: z.array(z.array(cell).max(100)).min(1).max(IMPORT_MAX_ROWS),
+  /** The data owner's password again, when the server protects bulk changes. */
+  password: z.string().max(200).optional(),
 });
 export type ImportBody = z.infer<typeof importBody>;
 

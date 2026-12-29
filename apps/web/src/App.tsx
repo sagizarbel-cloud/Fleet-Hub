@@ -33,6 +33,7 @@ const SETTINGS = [
   ['report', '/settings/report'],
   ['users', '/settings/users'],
   ['import', '/settings/import'],
+  ['backups', '/settings/backups'],
   ['live', '/settings/live'],
   ['permissions', '/settings/permissions'],
 ] as const;

@@ -18,6 +18,7 @@ export const PASSWORD = 'correct horse battery staple';
 export async function makeApp(
   configure?: (app: Awaited<ReturnType<typeof buildApp>>) => void,
   opts: Parameters<typeof buildApp>[1] = {},
+  extraEnv: Record<string, string> = {},
 ) {
   const env = loadEnv({
     ...process.env,
@@ -27,6 +28,7 @@ export async function makeApp(
     APP_ORIGIN: ORIGIN,
     SESSION_SECRET: process.env.SESSION_SECRET || randomBytes(32).toString('base64'),
     FLEET_CODE_KEY: process.env.FLEET_CODE_KEY || randomBytes(32).toString('base64'),
+    ...extraEnv,
   });
   const app = await buildApp(env, opts);
   configure?.(app);

@@ -81,6 +81,7 @@ const PAGES: [string, string][] = [
   ['/settings', 'theme-toggle'],
   ['/settings/lists', 'lookup-table'],
   ['/settings/users', 'users'],
+  ['/settings/backups', 'backups'],
   ['/settings/import', 'import-drop'],
   ['/vehicles/EX-101', 'vitals'],
   ...[

@@ -58,3 +58,7 @@ Admin-only **Import** page (`/settings/import`): upload .xlsx → pick sheet →
 ## Deployment
 
 Production compose (`deploy/docker-compose.prod.yml`): `postgres` (volume `pgdata`), `api` (`apps/api/Dockerfile`, volume `uploads`), `caddy` (`deploy/Dockerfile.web`: the web build baked into `caddy:2`; volumes `caddy_data`, `caddy_config`). Only Caddy publishes ports (80, 443). Config only in `deploy/.env` (from `deploy/init-env.sh`). Images are built on the server, so they are arm64 there. The api applies migrations on every start (`prisma migrate deploy`, forward only). A new install starts empty; `create-admin` adds the base lists and the first admin. Operating steps: `docs/RUNBOOK.md`. Backups are designed in Phase 10.
+
+## Backups and bulk changes (tunnel install)
+
+The `backup` container (`deploy/backup/backup.sh`) is the only one that can read or restore backups. The api asks it through small files in `DATA_DIR/bridge`: `<id>.req` in, `<id>.done` back, and `backups.json` for the list (`apps/api/src/lib/bulk-guard.ts`). `app.bulk.approve` checks a data owner's password and `app.bulk.snapshot` must succeed before a bulk change runs. A restore fills a second database and swaps the names; the api refuses writes meanwhile and then applies any newer migrations. Without `BACKUP_BRIDGE_DIR` (laptop, dev) none of this is active.

@@ -1,0 +1,45 @@
+# Used behind a Cloudflare Tunnel (docker-compose.tunnel.yml): Cloudflare serves HTTPS and the
+# cloudflared container passes requests on over plain HTTP. Nothing here listens on the host.
+{
+	servers {
+		# Only cloudflared can reach this container, so the visitor address it passes on is real.
+		trusted_proxies static private_ranges
+		client_ip_headers Cf-Connecting-Ip
+	}
+}
+
+http://{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		-Server
+	}
+
+	@plain header X-Forwarded-Proto http
+	redir @plain https://{host}{uri} 308
+
+	# Sign-in attempts are limited per address, so the api needs the visitor's own.
+	handle /api/* {
+		reverse_proxy api:3001 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@pages not path /assets/*
+		header @pages Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+http://www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} 308
+}

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  BackupInfo,
   ImportAction,
   ImportBody,
   ImportTarget,
@@ -188,3 +189,33 @@ export function useRunImport() {
     },
   });
 }
+
+// ---------- Backups ----------
+
+const BACKUPS = ['backups'] as const;
+
+export const useBackups = () =>
+  useQuery({
+    queryKey: BACKUPS,
+    queryFn: () =>
+      api<{
+        enabled: boolean;
+        canApprove: boolean;
+        importNeedsPassword: boolean;
+        items: BackupInfo[];
+      }>('/backups'),
+  });
+
+export function useCreateBackup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ name: string }>('/backups', { method: 'POST', json: {} }),
+    onSettled: () => qc.invalidateQueries({ queryKey: BACKUPS }),
+  });
+}
+
+export const useRestoreBackup = () =>
+  useMutation({
+    mutationFn: ({ name, password }: { name: string; password: string }) =>
+      api<{ ok: true }>(`/backups/${enc(name)}/restore`, { method: 'POST', json: { password } }),
+  });
