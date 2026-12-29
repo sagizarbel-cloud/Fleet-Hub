@@ -9,6 +9,14 @@
 
 <!-- One entry per finished phase: date, what shipped, anything deferred. Newest first. -->
 
+### Transport log — 2026-12-29
+
+- Sagi's ask: a transport log for every vehicle and tool, kept in each one's history but on a tab of its own. New "Transport log" tab (`/transports`): every transport of vehicles and tools in one list, with search, filters (vehicles or tools, vehicle, place, dates), totals (count, cost, km), add, edit, delete with Undo, and files.
+- A transport has the same fields as a location change: date, from, to (required), transport contractor, cost, distance, time, notes. A vehicle's transport is a record card ("Transports") on the vehicle page with a timeline entry, and it moves the vehicle (its place is wherever its latest location change or transport took it). A tool's transport is in its sheet on the equipment page and sets where the tool is kept.
+- Who may add: vehicles follow the new "Transports" card level (editors by default, in Settings → Permissions); tools follow the equipment card.
+- Database: additive only (migration `20261229140020_transport_log`: one new table and one new timeline event type), checked by migrating a seeded database with every row kept.
+- Tests: api `transports.test.ts`, e2e `transports.spec.ts`; the Hebrew audit and overflow checks include the new tab. Fixed two older test clashes (a duplicated test serial prefix, and "txt"/"CSV" as allowed words on the import page).
+
 ### Laptop fixes from the fleet manager — 2026-12-29
 
 - Tzahi's list from the Windows laptop (via Sagi, 2026-12-29). All database changes are additive (migration `20261229094947_laptop_fixes`, checked by migrating a filled database: every row kept), and the Windows installer now saves a copy of all data before an update replaces anything.
@@ -27,6 +35,7 @@
 - One "ק״מ / שע״מ" column goes to km or engine hours by each vehicle's type; "טיפול הבא" may be a date or a reading (`nextService`). Places, departments, fluid and fuel types the lists lack are added by the import and listed in the dry run. A trailer's chassis number needn't be a 17-character VIN.
 - Matching: the longest partial header match is placed first; a serial column with no header (or Google's "Column 4") is found from its values; an older, shorter header row above the real one is passed over; rows of unticked checkboxes are skipped; machinery plates (6 digits) find their vehicle.
 - Tests: api `import.test.ts` ("a fleet sheet with its own words"), web `readSheet.test.ts`.
+- Service history kept in blocks (one column per vehicle headed "SN1 - שופל", a label column repeating "סוג טיפול / תאריך טיפול / שע״מ / שם המבצע / מה הוחלף" for each service): the import also offers it as "one row per entry and vehicle" (`fromBlocks` in `readSheet.ts`); results point at each entry's first row. "מה הוחלף" is added to the description after a dash; "שם המבצע" is the garage / supplier.
 
 ### Windows laptop install, CSV import — 2026-11-25
 
@@ -280,9 +289,8 @@ Round 3 (Sagi, 2026-11-05):
 
 - Phone version for Tzahi synced with the laptop: waits for the server (Sagi, 2026-12-29)
 - Photo-style vehicles keep their photo when a tool is set (only the drawings change); live engine hours from the ingest are not added to the hours history
-- e2e `i18n-audit` (Hebrew, /settings/import) flags the "txt" file type word, from the CSV import
 
-- Import, from the real fleet sheet (2026-12-29): a service history laid out with one column per vehicle (unpivot it); the engine-hours log as its own target (with the hours history); fluids' hours and "done by" columns; malfunction category and handler; the transposed technical spec tab; the vehicle × item checklist tab; consumables as receipts; extra columns (fuel code, fuel card, status, readiness) into admin extra fields; a car type for SUVs such as a Tiguan
+- Import, from the real fleet sheet (2026-12-29): the engine-hours log as its own target (with the hours history); fluids' hours and "done by" columns; malfunction category and handler; the transposed technical spec tab; the vehicle × item checklist tab; consumables as receipts; extra columns (fuel code, fuel card, status, readiness) into admin extra fields; a car type for SUVs such as a Tiguan
 - Windows laptop: moving its data to the server needs a `pg_dump` (the bundled PostgreSQL has no client tools); opening the laptop's site from other devices on the office network (firewall rule, non-secure cookies over plain http); old .xls files in the import (save as .xlsx or CSV for now)
 
 - Current fuel: a tank size per vehicle (litres ↔ percent when only one is sent); a fill-up record setting the level to full; a low-fuel alert or timeline entry when a live level crosses 20%; a fuel level chart from the reading history; more live values (location) through the same ingest (engine hours done 2026-11-22)
@@ -290,6 +298,7 @@ Round 3 (Sagi, 2026-11-05):
 - Dashboard KPI cards at 390 px: "Open malfunctions" and "Spent this month" sit tight against their numbers, and the shekel sign touches the digit (seen on the empty fleet)
 - A content security policy for the web app (the api already has a strict one)
 - Excel import of the new work card, movement and extra fields; extra fields on other record kinds
+- Excel import and export of the transport log; transport costs in the fleet cost totals
 - Count location-change costs in the fleet cost totals (only the vehicle report sums them now)
 
 - Auto-fill receipt date, vendor and total from the photo (SPEC 5.5)

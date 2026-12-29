@@ -13,6 +13,7 @@ export const RECORD_KINDS = [
   'workCards',
   'wiggleTests',
   'vehicleDocs',
+  'transports',
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
@@ -31,6 +32,7 @@ export const RECORD_SORTS = {
   workCards: ['date', 'cost', 'laborHours'],
   wiggleTests: ['date', 'failCount'],
   vehicleDocs: ['createdAt', 'expiresAt', 'kind'],
+  transports: ['date', 'cost', 'distanceKm'],
 } as const satisfies Record<RecordKind, readonly string[]>;
 
 /**

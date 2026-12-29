@@ -479,4 +479,31 @@ describe('a fleet sheet with its own words', () => {
       currentVehicleId: null,
     });
   });
+
+  it('adds what was replaced to a service description, and reads "שם המבצע" as who did it', async () => {
+    const history = sheet(
+      'service',
+      ['כלי', "מס' טיפול", 'סוג טיפול', 'תאריך טיפול', 'שע"מ', 'שם המבצע', 'מה הוחלף'],
+      [['FS1', 'טיפול 1', 'טיפול 500', '02/11/26', 1600, 'מוסך בדיקה', 'פילטרים']],
+    );
+    expect(history.mapping).toMatchObject({
+      serial: 0,
+      description: 2,
+      date: 3,
+      engineHours: 4,
+      vendor: 5,
+      details: 6,
+    });
+    expect((await commit('service', history)).json().counts).toMatchObject({
+      created: 1,
+      errors: 0,
+    });
+    const v = await app.db.vehicle.findUniqueOrThrow({ where: { serial: 'FS1' } });
+    const record = await app.db.serviceRecord.findFirstOrThrow({ where: { vehicleId: v.id } });
+    expect(record).toMatchObject({
+      description: 'טיפול 500 — פילטרים',
+      vendor: 'מוסך בדיקה',
+      engineHours: 1600,
+    });
+  });
 });

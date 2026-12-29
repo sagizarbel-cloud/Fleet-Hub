@@ -103,6 +103,8 @@ export async function vehicleDetail(app: FastifyInstance, user: SessionUser, ser
     items,
     fuelLevel,
     vehicleDocs,
+    transports,
+    lastTransport,
   ] = await Promise.all([
     app.db.serviceRecord.count({ where: live }),
     app.db.malfunction.count({ where: live }),
@@ -182,7 +184,18 @@ export async function vehicleDetail(app: FastifyInstance, user: SessionUser, ser
       select: { pct: true, liters: true, at: true, source: true },
     }),
     app.db.vehicleDoc.count({ where: live }),
+    app.db.transport.count({ where: live }),
+    app.db.transport.findFirst({
+      where: live,
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+      select: { date: true, toLocation: { select: { code: true } } },
+    }),
   ]);
+  // The last place it was taken to: by a location change or a transport (2026-12-29).
+  const lastMove =
+    lastTransport && (!lastMovement || lastTransport.date >= lastMovement.date)
+      ? lastTransport
+      : lastMovement;
 
   const { id: _id, type, department, location, supplier, purchasePrice, ...fields } = vehicle;
   // Unlinked receipts other than fuel count as maintenance too, as in the fleet table.
@@ -217,9 +230,7 @@ export async function vehicleDetail(app: FastifyInstance, user: SessionUser, ser
       lastFuel: lastFuel ? { date: lastFuel.date, liters: lastFuel.liters.toNumber() } : null,
       /** Current fuel (2026-11-15): the latest level, manual or live. */
       fuelLevel,
-      lastMovement: lastMovement
-        ? { date: lastMovement.date, to: lastMovement.toLocation.code }
-        : null,
+      lastMovement: lastMove ? { date: lastMove.date, to: lastMove.toLocation.code } : null,
     },
     counts: {
       service: services,
@@ -238,6 +249,7 @@ export async function vehicleDetail(app: FastifyInstance, user: SessionUser, ser
       wiggleTests,
       lastWiggle,
       vehicleDocs,
+      transports,
     },
     items: items.map(({ assignments, ...item }) => ({
       ...item,

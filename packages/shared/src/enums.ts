@@ -67,6 +67,7 @@ export const EVENT_TYPES = [
   'RECORD_RESTORED',
   'USAGE_UPDATED',
   'VEHICLE_DOC',
+  'TRANSPORT',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

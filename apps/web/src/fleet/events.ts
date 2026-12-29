@@ -18,6 +18,7 @@ import {
   ReceiptText,
   StickyNote,
   TriangleAlert,
+  Truck,
   Wrench,
   ClipboardList,
   ListChecks,
@@ -67,6 +68,7 @@ export const EVENT_GROUPS = {
   fluids: { icon: Droplet, types: ['FLUID_ADDED'] },
   fuel: { icon: Fuel, types: ['FUEL_ADDED', 'FUEL_LEVEL'] },
   movements: { icon: ArrowLeftRight, types: ['MOVEMENT'] },
+  transports: { icon: Truck, types: ['TRANSPORT'] },
   inspections: { icon: ClipboardCheck, types: ['INSPECTION'] },
   items: { icon: Package, types: ['ITEM_ASSIGNED', 'ITEM_REMOVED'] },
   documents: { icon: ReceiptText, types: ['DOCUMENT_ADDED', 'QUOTE_LINKED', 'QUOTE_UNLINKED'] },
@@ -224,6 +226,16 @@ export function describeEvent(
         from: lookup('locations', p.from),
         to: lookup('locations', p.to),
       });
+    case 'TRANSPORT': {
+      // "Transport: Yard → Site, by Haulers Ltd" (2026-12-29: the transport log).
+      const to = lookup('locations', p.to);
+      const text = p.from
+        ? t('events.TRANSPORT', { from: lookup('locations', p.from), to })
+        : t('events.TRANSPORT_to', { to });
+      return str(p.contractor)
+        ? t('events.TRANSPORT_by', { text, contractor: isolate(str(p.contractor)) })
+        : text;
+    }
     case 'INSPECTION': {
       const kind = str(p.kind);
       return t('events.INSPECTION', {
