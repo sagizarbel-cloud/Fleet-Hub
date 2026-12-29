@@ -579,6 +579,13 @@ async function importRecord(
       errors: [{ field: 'serial', code: 'unknown', value: written }],
     };
   placeUsage(values, vehicle.usageUnit);
+  if (kind === 'service' && values.details !== undefined) {
+    const details = String(values.details);
+    values.description = values.description
+      ? `${String(values.description)} — ${details}`
+      : details;
+    delete values.details;
+  }
   const { serial: _s, ...fields } = values;
   const body: Record<string, unknown> = { ...fields };
   for (const [k, v] of Object.entries(body)) if (v instanceof Date) body[k] = v.toISOString();

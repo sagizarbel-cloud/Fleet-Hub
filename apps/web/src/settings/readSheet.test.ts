@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import ExcelJS from 'exceljs';
 import { guessMapping, IMPORT_FIELDS, type ImportTarget } from '@fleet-hub/shared';
-import { atHeaderRow, decodeText, readCsv, readTableFile, readWorkbook } from './readSheet';
+import {
+  atHeaderRow,
+  decodeText,
+  fromBlocks,
+  readCsv,
+  readTableFile,
+  readWorkbook,
+} from './readSheet';
 
 const SAMPLES = '../../docs/samples';
 const SAMPLE_TARGETS: Record<string, ImportTarget> = {
@@ -96,6 +103,35 @@ describe('a real fleet workbook (2026-12-29, made-up values)', () => {
       description: 3,
       state: 4,
     });
+  });
+});
+
+describe('a log kept in blocks, one column per vehicle (made-up values)', () => {
+  it('becomes one row per entry and vehicle, with the labels as headers', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Service log');
+    ws.addRow(['No.', 'Details', 'FS1 - Loader', 'FS2 - Digger', 'Notes']);
+    ws.addRow(['Service 1', 'Type', 'Service 500', null]);
+    ws.addRow([null, 'Date', '02/11/26', null]);
+    ws.addRow([null, 'Hours', 500, null]);
+    ws.addRow(['Service 2', 'Type', 'Service 1000', 'Repair']);
+    ws.addRow([null, 'Date', '16/12/26', '01/12/26']);
+    ws.addRow([null, 'Hours', 1000, null]);
+    const [sheet] = await readWorkbook((await wb.xlsx.writeBuffer()) as ArrayBuffer);
+    const flat = fromBlocks(sheet!, 'Vehicle')!;
+    expect(flat.headers).toEqual(['Vehicle', 'No.', 'Type', 'Date', 'Hours']);
+    expect(flat.rows).toEqual([
+      ['FS1', 'Service 1', 'Service 500', '02/11/26', 500],
+      ['FS1', 'Service 2', 'Service 1000', '16/12/26', 1000],
+      ['FS2', 'Service 2', 'Repair', '01/12/26', null],
+    ]);
+    expect(flat.sourceRows).toEqual([2, 5, 5]);
+    expect(guessMapping('service', flat.headers, flat.rows)).toMatchObject({ serial: 0, date: 3 });
+  });
+
+  it('leaves an ordinary sheet alone', async () => {
+    const [fuel] = await load('fuel');
+    expect(fromBlocks(fuel!, 'Vehicle')).toBeNull();
   });
 });
 

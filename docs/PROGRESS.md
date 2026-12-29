@@ -35,6 +35,7 @@
 - One "ק״מ / שע״מ" column goes to km or engine hours by each vehicle's type; "טיפול הבא" may be a date or a reading (`nextService`). Places, departments, fluid and fuel types the lists lack are added by the import and listed in the dry run. A trailer's chassis number needn't be a 17-character VIN.
 - Matching: the longest partial header match is placed first; a serial column with no header (or Google's "Column 4") is found from its values; an older, shorter header row above the real one is passed over; rows of unticked checkboxes are skipped; machinery plates (6 digits) find their vehicle.
 - Tests: api `import.test.ts` ("a fleet sheet with its own words"), web `readSheet.test.ts`.
+- Service history kept in blocks (one column per vehicle headed "SN1 - שופל", a label column repeating "סוג טיפול / תאריך טיפול / שע״מ / שם המבצע / מה הוחלף" for each service): the import also offers it as "one row per entry and vehicle" (`fromBlocks` in `readSheet.ts`); results point at each entry's first row. "מה הוחלף" is added to the description after a dash; "שם המבצע" is the garage / supplier.
 
 ### Windows laptop install, CSV import — 2026-11-25
 
@@ -289,7 +290,7 @@ Round 3 (Sagi, 2026-11-05):
 - Phone version for Tzahi synced with the laptop: waits for the server (Sagi, 2026-12-29)
 - Photo-style vehicles keep their photo when a tool is set (only the drawings change); live engine hours from the ingest are not added to the hours history
 
-- Import, from the real fleet sheet (2026-12-29): a service history laid out with one column per vehicle (unpivot it); the engine-hours log as its own target (with the hours history); fluids' hours and "done by" columns; malfunction category and handler; the transposed technical spec tab; the vehicle × item checklist tab; consumables as receipts; extra columns (fuel code, fuel card, status, readiness) into admin extra fields; a car type for SUVs such as a Tiguan
+- Import, from the real fleet sheet (2026-12-29): the engine-hours log as its own target (with the hours history); fluids' hours and "done by" columns; malfunction category and handler; the transposed technical spec tab; the vehicle × item checklist tab; consumables as receipts; extra columns (fuel code, fuel card, status, readiness) into admin extra fields; a car type for SUVs such as a Tiguan
 - Windows laptop: moving its data to the server needs a `pg_dump` (the bundled PostgreSQL has no client tools); opening the laptop's site from other devices on the office network (firewall rule, non-secure cookies over plain http); old .xls files in the import (save as .xlsx or CSV for now)
 
 - Current fuel: a tank size per vehicle (litres ↔ percent when only one is sent); a fill-up record setting the level to full; a low-fuel alert or timeline entry when a live level crosses 20%; a fuel level chart from the reading history; more live values (location) through the same ingest (engine hours done 2026-11-22)

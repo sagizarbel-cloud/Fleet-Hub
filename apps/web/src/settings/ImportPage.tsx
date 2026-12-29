@@ -18,7 +18,7 @@ import { cn } from '@/lib/cn';
 import { INPUT } from '@/money/form';
 import { fetchSavedMapping, useRunImport, type ImportResult, type ImportRow } from './api';
 import { Panel } from './MySettings';
-import { atHeaderRow, readTableFile, type SheetData } from './readSheet';
+import { atHeaderRow, fromBlocks, readTableFile, type SheetData } from './readSheet';
 
 const ACCEPT =
   '.xlsx,.csv,.tsv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv';
@@ -106,7 +106,11 @@ export default function ImportPage() {
     setSheets(null);
     setFileName(file.name);
     try {
-      const all = await readTableFile(file);
+      // A sheet kept in blocks (one column per vehicle) also comes as one row per entry.
+      const all = (await readTableFile(file)).flatMap((s) => {
+        const flat = fromBlocks(s, t('import.sheet.blocksVehicle'));
+        return flat ? [flat, s] : [s];
+      });
       setSheets(all);
       const first = Math.max(
         0,
@@ -181,7 +185,8 @@ export default function ImportPage() {
     const v = sheet.rows.find((r) => r[col] !== null)?.[col];
     return v === undefined || v === null ? null : String(v);
   };
-  const sheetRow = (row: number) => row - 2 + (sheet?.headerRow ?? 1) + 1;
+  const sheetRow = (row: number) =>
+    sheet?.sourceRows?.[row - 2] ?? row - 2 + (sheet?.headerRow ?? 1) + 1;
 
   return (
     <div className="space-y-3">
@@ -241,8 +246,11 @@ export default function ImportPage() {
                 data-testid="import-sheet"
               >
                 {sheets.map((s, i) => (
-                  <option key={s.name} value={i}>
-                    {t('import.sheet.option', { name: s.name, rows: s.rows.length })}
+                  <option key={`${s.name}${s.sourceRows ? ':blocks' : ''}`} value={i}>
+                    {t(s.sourceRows ? 'import.sheet.blocksOption' : 'import.sheet.option', {
+                      name: s.name,
+                      rows: s.rows.length,
+                    })}
                   </option>
                 ))}
               </select>
@@ -292,6 +300,9 @@ export default function ImportPage() {
             <p className="text-warn text-xs">
               {t('import.sheet.cut', { max: IMPORT_MAX_ROWS, cut: sheet.cut })}
             </p>
+          )}
+          {sheet?.sourceRows && (
+            <p className="text-muted text-xs">{t('import.sheet.blocksNote')}</p>
           )}
           {sheet && sheet.rows.length === 0 && (
             <p className="text-muted text-sm">{t('import.sheet.empty')}</p>
