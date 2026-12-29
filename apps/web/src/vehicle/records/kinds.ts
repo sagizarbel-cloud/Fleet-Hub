@@ -129,6 +129,8 @@ export interface Field {
   suggest?: 'place' | 'fueledBy' | 'provider';
   /** A list anyone filling the form may add to by typing (Sagi, 2026-11-23). */
   addable?: 'locations';
+  /** When editing a row that has no value here, start from this other column of it. */
+  fallbackKey?: string;
 }
 
 export type FormValues = Record<string, string | boolean>;
@@ -158,6 +160,8 @@ export interface DefaultsCtx {
   /** The vehicle's location in the active language, for typed place fields. */
   locationName?: string | null;
   last?: RecordRow;
+  /** The signed-in user's name, for "done by" fields. */
+  userName?: string | null;
 }
 
 /** A local calendar day as YYYY-MM-DD, the value of a date input. */
@@ -905,6 +909,15 @@ export const KIND_UI: Record<RecordKind, KindUi> = {
     dateKey: 'date',
     searchable: true,
     fields: [
+      // Weekly treatment (Sagi, 2026-12-29): who did the check, by name.
+      {
+        key: 'inspector',
+        label: 'wiggle.inspector',
+        type: 'text',
+        required: true,
+        hint: 'wiggle.inspectorHint',
+        fallbackKey: 'createdBy',
+      },
       { key: 'results', label: 'wiggle.checklist', type: 'checklist', required: true },
       {
         key: 'notes',
@@ -932,12 +945,19 @@ export const KIND_UI: Record<RecordKind, KindUi> = {
         kind: 'long',
         value: (r, ctx) => wiggleFailedText(r, ctx) || null,
       },
+      {
+        key: 'inspector',
+        header: 'wiggle.inspector',
+        kind: 'text',
+        // Tests saved before 2026-12-29 have no name typed: their creator did them.
+        value: (r) => s(r.inspector) || s(r.createdBy) || null,
+      },
       textCol('notes', 'wiggle.otherProblems', { kind: 'long' }),
       textCol('createdBy', 'wiggle.doneBy'),
       ...wiggleItemColumns,
     ],
     filters: [{ key: 'failed', label: 'wiggle.withIssues', type: 'toggle' }],
-    defaults: () => ({}),
+    defaults: ({ userName }) => ({ inspector: userName ?? '' }),
   },
   // A vehicle's papers (2026-12-29): the scan or PDF is attached to the entry.
   vehicleDocs: {
@@ -1048,6 +1068,10 @@ export function toForm(kind: RecordKind, row: RecordRow, unit: UsageUnit): FormV
     else if (f.type === 'date')
       values[f.key] = typeof raw === 'string' ? localDay(new Date(raw)) : '';
     else values[f.key] = raw === null || raw === undefined ? '' : String(raw);
+    if (f.fallbackKey && values[f.key] === '') {
+      const alt = row[f.fallbackKey];
+      if (typeof alt === 'string') values[f.key] = alt;
+    }
   }
   return values;
 }

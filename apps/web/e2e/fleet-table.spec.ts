@@ -177,8 +177,9 @@ test.describe('fleet table', () => {
       'Inspections & compliance',
       'Notes',
       'Work cards',
-      'Wiggle tests',
+      'Weekly services',
       'Vehicle documents',
+      'Transports',
       'Assigned items',
     ]);
     expect(fleet.wb.getWorksheet('Vehicles')!.rowCount).toBe(4 + SEEDED);

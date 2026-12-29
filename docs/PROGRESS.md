@@ -9,6 +9,14 @@
 
 <!-- One entry per finished phase: date, what shipped, anything deferred. Newest first. -->
 
+### Wiggle test becomes the weekly service (טיפול שבועי) — 2026-12-29
+
+- Sagi's ask: rename the "בדיקת טלטול" tab to "טיפול שבועי", with the inspector's name and every check instruction marked. Shown as "Weekly service" in English; the code keeps the `wiggleTests` name so stored data and links don't change.
+- New required "Inspector" (שם הבודק) field, filled with the signed-in user's name and changeable (the inspector may have no account). Shown in the history table, report and Excel; searched. Tests saved before this show their creator as the inspector. "Done by" became "Saved by".
+- Every item of the checklist was already required (V or X each, server-checked); kept, as is the "All V" button.
+- Database: additive only (migration `20261229213000_weekly_treatment_inspector`: one nullable column), no existing row touched.
+- Also fixed the fleet export e2e list, which was missing the "Transports" sheet.
+
 ### Home server install, part 1 — 2026-12-29
 
 - Sagi's home server is the Fleet Hub server for now, at fleet-hub-tfi.com through a Cloudflare Tunnel. `deploy/docker-compose.tunnel.yml` adds the tunnel, keeps all data under `DATA_DIR`, and backs up nightly with a checked, undoable restore (`deploy/backup/backup.sh`).

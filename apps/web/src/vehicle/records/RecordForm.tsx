@@ -88,6 +88,7 @@ export function RecordForm({
   const ctx = useFormatCtx(unit);
   const ui = KIND_UI[kind];
   const isNew = !row;
+  const { data: me } = useSession();
   const [values, setValues] = useState<FormValues>(() =>
     row
       ? toForm(kind, row, unit)
@@ -96,6 +97,7 @@ export function RecordForm({
             unit,
             location,
             last,
+            userName: me?.name ?? null,
             locationName: location
               ? (lookupName(
                   ctx.lookups?.locations.find((l) => l.code === location),
@@ -114,7 +116,6 @@ export function RecordForm({
   const [errors, setErrors] = useState<Errors>({});
   // Extra fields an admin defined for this card (every card since 2026-11-22), as text by key.
   const customDefs = settings?.recordFields[kind] ?? [];
-  const { data: me } = useSession();
   const mayFill = (f: CustomFieldDef) => !f.editLevel || (!!me && hasRole(me.role, f.editLevel));
   // Admins can add a field right where it should sit (Sagi, 2026-11-23).
   const isAdmin = !!me && hasRole(me.role, 'ADMIN');

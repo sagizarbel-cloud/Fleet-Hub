@@ -85,6 +85,7 @@ const SAMPLES: { [K in RecordKind]: Json } = {
     cost: 900,
   },
   wiggleTests: {
+    inspector: 'Dana Test',
     results: {
       steering: 'PASS',
       cameras: 'PASS',
