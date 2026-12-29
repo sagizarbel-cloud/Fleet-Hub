@@ -15,7 +15,7 @@ const ALLOWED = new Set(
     'Caterpillar Komatsu Volvo Bobcat Toyota Mitsubishi Ford Humbaur Atlas Copco Mercedes-Benz',
     'John Deere Hilux Triton Transit Actros EW160 PC210 S650 FH 8FD25 XAS HS',
     // Units, file types and keys
-    'MB KB kVA OBD J1939 PDF Excel JPEG PNG WebP SVG PIN VIN xlsx Shift AdBlue LiDAR',
+    'MB KB kVA OBD J1939 PDF Excel JPEG PNG WebP SVG PIN VIN xlsx txt CSV Shift AdBlue LiDAR',
   ]
     .join(' ')
     .split(/\s+/),
@@ -77,6 +77,7 @@ const PAGES: [string, string][] = [
   ['/receipts', 'receipts-view'],
   ['/quotes', 'quotes-view'],
   ['/equipment', 'item-table'],
+  ['/transports', 'transport-add'],
   ['/settings', 'theme-toggle'],
   ['/settings/lists', 'lookup-table'],
   ['/settings/users', 'users'],
@@ -88,6 +89,7 @@ const PAGES: [string, string][] = [
     'fluids',
     'fuel',
     'movements',
+    'transports',
     'inspections',
     'ownership',
     'documents',

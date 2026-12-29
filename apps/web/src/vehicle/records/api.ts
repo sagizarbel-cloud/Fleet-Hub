@@ -200,6 +200,8 @@ export function refreshAfterWrite(qc: QueryClient, serial: string) {
     qc.invalidateQueries({ queryKey: ['quotes'] }),
     // And items and their repairs (2026-12-29).
     qc.invalidateQueries({ queryKey: ['items'] }),
+    // And the transport log (2026-12-29).
+    qc.invalidateQueries({ queryKey: ['transports'] }),
     qc.invalidateQueries({ queryKey: ['fuel-suggestions'] }),
   ]);
 }

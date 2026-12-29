@@ -13,7 +13,8 @@
     "receipts": "Receipts",
     "quotes": "Price quotes",
     "equipment": "Equipment & tools",
-    "settings": "Settings"
+    "settings": "Settings",
+    "transports": "Transport log"
   },
   "topbar": {
     "search": "Search vehicles, records, files, pages or actions",
@@ -110,7 +111,8 @@
       "notes": "Notes",
       "workCards": "Work cards",
       "wiggleTests": "Wiggle tests",
-      "vehicleDocs": "Vehicle documents"
+      "vehicleDocs": "Vehicle documents",
+      "transports": "Transports"
     },
     "filters": {
       "label": "Filter the fleet",
@@ -199,7 +201,10 @@
     "USAGE_UPDATED_km": "Odometer updated: {{from}} → {{to}}",
     "USAGE_UPDATED_km_first": "Odometer set: {{to}}",
     "VEHICLE_DOC": "Document added: {{kind}}",
-    "VEHICLE_DOC_titled": "Document added: {{kind}}, {{title}}"
+    "VEHICLE_DOC_titled": "Document added: {{kind}}, {{title}}",
+    "TRANSPORT": "Transport: {{from}} → {{to}}",
+    "TRANSPORT_to": "Transport to {{to}}",
+    "TRANSPORT_by": "{{text}}, by {{contractor}}"
   },
   "fuel": {
     "title": "Current fuel",
@@ -279,7 +284,8 @@
         "notes": "Note",
         "workCards": "Work card",
         "wiggleTests": "Wiggle test",
-        "vehicleDocs": "Vehicle document"
+        "vehicleDocs": "Vehicle document",
+        "transports": "Transport"
       },
       "workCards": "Work cards",
       "contracted": "Contracted work",
@@ -287,7 +293,8 @@
       "wiggleLast": "Last {{when}}",
       "wiggleLastIssues": "Last {{when}} · X: {{count}}",
       "wiggleNone": "Not done yet",
-      "vehicleDocs": "Vehicle documents"
+      "vehicleDocs": "Vehicle documents",
+      "transports": "Transports"
     },
     "copy": "Click to copy",
     "copied": "Copied",
@@ -1717,6 +1724,30 @@
       "form": "Vehicle form",
       "record": "From a record",
       "import": "Import"
+    }
+  },
+  "transports": {
+    "title": "Transports",
+    "hint": "Every transport of a vehicle or a tool, in one place. Each one is also kept in that vehicle's or tool's own history.",
+    "add": "Add transport",
+    "search": "Search contractor, notes, serial",
+    "what": "What was moved",
+    "target": {
+      "vehicle": "Vehicle",
+      "item": "Tool / attachment",
+      "vehicles": "Vehicles",
+      "items": "Tools / attachments"
+    },
+    "pickVehicle": "Vehicle",
+    "pickItem": "Tool / attachment",
+    "place": "Place (from or to)",
+    "distanceKm": "Distance, km",
+    "totals": "Transports: {{count}} · Cost {{cost}} · {{km}} km",
+    "empty": "No transports yet.",
+    "none": "No transports yet.",
+    "deleted": "Transport deleted",
+    "error": {
+      "same": "“To” must differ from “From”."
     }
   }
 }

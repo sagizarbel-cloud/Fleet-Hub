@@ -182,6 +182,43 @@ export const movementBody = z
   })
   .refine((m) => m.fromLocation !== m.toLocation, { path: ['toLocation'], message: 'same' });
 
+/**
+ * A transport of a vehicle or an item (2026-12-29: the transport log). The same fields as a
+ * location change; "to" is where it was taken.
+ */
+export const transportBody = z
+  .object({
+    date: day,
+    fromLocation: nullable(code),
+    toLocation: code,
+    contractor: optText(200),
+    cost: money,
+    durationHours: nullable(z.number().min(0).max(10_000)),
+    distanceKm: nullable(z.number().int().min(0).max(100_000)),
+    custom: customValues,
+    notes: optText(1000),
+  })
+  .refine((m) => m.fromLocation !== m.toLocation, { path: ['toLocation'], message: 'same' });
+export type TransportBody = z.input<typeof transportBody>;
+export const itemTransportParams = z.object({
+  id: z.string().min(1).max(40),
+  transportId: z.string().min(1).max(40),
+});
+
+/** The transport log: every transport of every vehicle and item, newest first. */
+export const transportsQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  from: anyDay.optional(),
+  to: anyDay.optional(),
+  /** Only vehicles' or only items' transports. */
+  target: z.enum(['vehicle', 'item']).optional(),
+  vehicle: z.string().min(1).max(40).optional(),
+  item: z.string().min(1).max(40).optional(),
+  location: code.optional(),
+  limit: z.coerce.number().int().min(1).max(5_000).default(500),
+});
+export type TransportsQuery = z.input<typeof transportsQuery>;
+
 export const inspectionBody = z
   .object({
     kind: z.enum(INSPECTION_KINDS),
@@ -288,6 +325,7 @@ export const RECORD_BODIES = {
   workCards: workCardBody,
   wiggleTests: wiggleTestBody,
   vehicleDocs: vehicleDocBody,
+  transports: transportBody,
 } satisfies Record<RecordKind, z.ZodType>;
 export type RecordBody<K extends RecordKind> = z.input<(typeof RECORD_BODIES)[K]>;
 export type RecordInput<K extends RecordKind> = z.output<(typeof RECORD_BODIES)[K]>;
@@ -354,6 +392,7 @@ export const ATTACHMENT_OWNERS = [
   'WorkCard',
   'WiggleTest',
   'VehicleDoc',
+  'Transport',
   'Item',
   'ItemRepair',
   'Vehicle',

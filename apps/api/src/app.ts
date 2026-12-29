@@ -13,6 +13,7 @@ import { dashboardRoutes } from './routes/dashboard';
 import { eventRoutes } from './routes/events';
 import { lookupRoutes } from './routes/lookups';
 import { itemRoutes } from './routes/items';
+import { transportRoutes } from './routes/transports';
 import { quoteRoutes } from './routes/quotes';
 import { receiptRoutes } from './routes/receipts';
 import { meRoutes } from './routes/me';
@@ -95,6 +96,7 @@ export async function buildApp(env: Env, opts: FastifyServerOptions = {}) {
     maxMb: env.UPLOAD_MAX_MB,
   });
   await app.register(itemRoutes, { prefix: '/api/items' });
+  await app.register(transportRoutes, { prefix: '/api/transports' });
   await app.register(receiptRoutes, { prefix: '/api/receipts' });
   await app.register(quoteRoutes, { prefix: '/api/quotes' });
   await app.register(meRoutes, { prefix: '/api/me' });

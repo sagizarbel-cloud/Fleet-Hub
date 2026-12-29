@@ -100,6 +100,14 @@ const SAMPLES: { [K in RecordKind]: Json } = {
     notes: 'Left track loose',
   },
   vehicleDocs: { kind: 'INSURANCE', title: 'Policy 2027', number: 'P-1', expiresAt: isoDay(300) },
+  transports: {
+    date: isoDay(-1),
+    fromLocation: 'rt_a',
+    toLocation: 'rt_b',
+    contractor: 'Haulers Ltd',
+    cost: 1_800,
+    distanceKm: 42,
+  },
 };
 const CREATE_TYPE: Record<RecordKind, string> = {
   service: 'SERVICE',
@@ -110,6 +118,7 @@ const CREATE_TYPE: Record<RecordKind, string> = {
   inspections: 'INSPECTION',
   notes: 'NOTE_ADDED',
   vehicleDocs: 'VEHICLE_DOC',
+  transports: 'TRANSPORT',
   workCards: 'WORK_CARD',
   wiggleTests: 'WIGGLE_TEST',
 };

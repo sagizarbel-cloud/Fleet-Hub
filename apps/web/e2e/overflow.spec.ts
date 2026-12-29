@@ -12,6 +12,7 @@ const SCREENS = [
   '/receipts',
   '/quotes',
   '/equipment',
+  '/transports',
   '/settings',
 ];
 const WIDTHS = [
