@@ -12,8 +12,10 @@ import {
   ArrowLeftRight,
   ArrowUp,
   Check,
+  EyeOff,
   GripVertical,
   LayoutDashboard,
+  Plus,
   RotateCcw,
 } from 'lucide-react';
 import {
@@ -76,6 +78,10 @@ export interface PanelPlace {
  * widths, and a bottom edge to make scrolling lists taller or shorter, within limits. The
  * arrangement is saved to the account (so it follows the user to other devices) and "Reset to
  * default" brings back the original. Phones keep one column with their own order.
+ *
+ * Sections can also be taken off the page and added back (Sagi, 2026-12-29), on the screens that
+ * allow it: while arranging, a hidden panel stays in its place as a slim bar with "Add back", so it
+ * returns where it was; otherwise it isn't drawn at all (and so loads nothing).
  */
 export function PanelBoard<P extends string>({
   name,
@@ -118,6 +124,8 @@ export function PanelBoard<P extends string>({
   const SPLIT = screen.split;
 
   const isDefault = JSON.stringify(layout) === JSON.stringify(screen.defaults);
+  const hidden = layout.hidden ?? [];
+  const isHidden = (id: P) => hidden.includes(id);
 
   /** Shows a change at once and saves it shortly after (a drag sends many). */
   const change = (next: PanelLayout<P>, now = false) => {
@@ -198,6 +206,14 @@ export function PanelBoard<P extends string>({
     change(movePanel(layout, id, { list, index: layout[list].length }), true);
   };
 
+  // ---------- Taking a panel off the page, and adding it back ----------
+
+  const setHidden = (id: P, hide: boolean) => {
+    const next = hide ? [...hidden.filter((p) => p !== id), id] : hidden.filter((p) => p !== id);
+    const { hidden: _, ...rest } = layout;
+    change(next.length ? { ...rest, hidden: next } : rest, true);
+  };
+
   // ---------- Column width and panel height ----------
 
   const splitDrag = useRef<{ left: number; width: number; rtl: boolean } | null>(null);
@@ -261,8 +277,10 @@ export function PanelBoard<P extends string>({
   // ---------- Rendering ----------
 
   const frame = (id: P, list: Where['list'], index: number, count: number) => {
-    const height = layout.heights[id];
-    const resizable = screen.resizable.includes(id);
+    const off = isHidden(id);
+    const height = off ? undefined : layout.heights[id];
+    const resizable = !off && screen.resizable.includes(id);
+    const hideable = screen.hideable.includes(id);
     const name = t(`layout.panel.${id}` as 'layout.panel.kpi');
     const marker =
       dragging && dropAt?.list === list
@@ -280,9 +298,11 @@ export function PanelBoard<P extends string>({
         data-index={index}
         data-panel-frame={id}
         data-sized={height ? '' : undefined}
+        data-hidden={off ? '' : undefined}
         className={cn(
           'fh-panel relative flex min-h-0 min-w-0 flex-col',
           arranging && 'ring-border-strong rounded-sm ring-1 ring-dashed',
+          off && 'opacity-60',
           dragging === id && 'opacity-50',
           wide && !arranging && index === count - 1 && sticky.includes(id) && 'sticky top-0',
           marker === 'before' && 'fh-drop-before',
@@ -305,6 +325,7 @@ export function PanelBoard<P extends string>({
             >
               <GripVertical aria-hidden className="size-4" />
               <span className="truncate font-medium">{name}</span>
+              {off && <span className="text-muted shrink-0">{t('layout.hiddenNote')}</span>}
             </button>
             <IconButton
               label={t('layout.up', { panel: name })}
@@ -331,13 +352,36 @@ export function PanelBoard<P extends string>({
                 <ArrowLeftRight aria-hidden className="size-3.5" />
               </IconButton>
             )}
+            {hideable &&
+              (off ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setHidden(id, false)}
+                  aria-label={t('layout.show', { panel: name })}
+                  data-testid={`show-${id}`}
+                >
+                  <Plus aria-hidden />
+                  {t('layout.showShort')}
+                </Button>
+              ) : (
+                <IconButton
+                  label={t('layout.hide', { panel: name })}
+                  onClick={() => setHidden(id, true)}
+                  testId={`hide-${id}`}
+                >
+                  <EyeOff aria-hidden className="size-3.5" />
+                </IconButton>
+              ))}
           </div>
         )}
-        <div className="fh-panel-body flex min-h-0 flex-1 flex-col">
-          {wrap
-            ? wrap(id, panels[id], { list, sized: !!height, last: index === count - 1 })
-            : panels[id]}
-        </div>
+        {!off && (
+          <div className="fh-panel-body flex min-h-0 flex-1 flex-col">
+            {wrap
+              ? wrap(id, panels[id], { list, sized: !!height, last: index === count - 1 })
+              : panels[id]}
+          </div>
+        )}
         {arranging && resizable && (
           <div
             role="separator"
@@ -360,29 +404,40 @@ export function PanelBoard<P extends string>({
     );
   };
 
-  const column = (list: Where['list'], items: P[]) => (
-    <div className="flex h-full min-h-0 min-w-0 flex-col gap-3 lg:gap-4" data-list-root={list}>
-      {list !== LIST.end && lead}
-      {items.map((id, i) => panels[id] != null && frame(id, list, i, items.length))}
-      {/* A drop place at the column's end, so a column can also take a panel when empty. */}
-      {arranging && (
-        <div
-          data-slot="end"
-          data-list={list}
-          data-count={items.length}
-          className={cn(
-            'border-border text-muted grid min-h-12 place-items-center rounded-sm border border-dashed text-xs',
-            dropAt?.list === list &&
-              dropAt.index === items.length &&
-              dragging &&
-              'border-accent text-text',
-          )}
-        >
-          {t('layout.dropHere')}
-        </div>
-      )}
-    </div>
-  );
+  /** What a list shows: every panel while arranging (hidden ones as bars), else only visible ones. */
+  const shown = (items: P[]) => (arranging ? items : items.filter((id) => !isHidden(id)));
+
+  const column = (list: Where['list'], all: P[]) => {
+    const items = shown(all);
+    return (
+      <div className="flex h-full min-h-0 min-w-0 flex-col gap-3 lg:gap-4" data-list-root={list}>
+        {list !== LIST.end && lead}
+        {items.map((id, i) => panels[id] != null && frame(id, list, i, items.length))}
+        {!arranging && items.length === 0 && (
+          <p className="text-muted glass p-6 text-center text-sm" data-testid="layout-all-hidden">
+            {t('layout.allHidden')}
+          </p>
+        )}
+        {/* A drop place at the column's end, so a column can also take a panel when empty. */}
+        {arranging && (
+          <div
+            data-slot="end"
+            data-list={list}
+            data-count={items.length}
+            className={cn(
+              'border-border text-muted grid min-h-12 place-items-center rounded-sm border border-dashed text-xs',
+              dropAt?.list === list &&
+                dropAt.index === items.length &&
+                dragging &&
+                'border-accent text-text',
+            )}
+          >
+            {t('layout.dropHere')}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const toolbar = (
     <div
@@ -426,7 +481,7 @@ export function PanelBoard<P extends string>({
   return (
     <div ref={root} className="space-y-2" data-testid={`panels-${name}`}>
       {toolbarAt === 'top' && toolbar}
-      {wide && (arranging || (layout.start.length > 0 && layout.end.length > 0)) ? (
+      {wide && (arranging || (shown(layout.start).length > 0 && shown(layout.end).length > 0)) ? (
         <div className="flex" data-columns>
           <div style={{ width: `${layout.split * 100}%` }} className="min-w-0 shrink-0">
             {column(LIST.start, layout.start)}

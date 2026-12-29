@@ -9,6 +9,10 @@
 
 <!-- One entry per finished phase: date, what shipped, anything deferred. Newest first. -->
 
+### Dashboard sections removable — 2026-12-29
+
+- Sagi's ask: remove and add back dashboard sections (e.g. Current fuel), resize them, saved per user. In Arrange panels each dashboard section has a remove button (crossed-out eye); a removed one stays in its place as a slim bar with "Add back" while arranging, and isn't drawn (or loaded) otherwise. Saved with the account's panel layout (`hidden` in the layout JSON, no migration); Reset to default brings everything back. A wide column left empty gives the other the full width. Vehicle page panels can't be removed (only the dashboard was asked for). Resizing (column width, list heights) was already there from 2026-11-22 and checked on desktop and phone.
+
 ### Wiggle test becomes the weekly service (טיפול שבועי) — 2026-12-29
 
 - Sagi's ask: rename the "בדיקת טלטול" tab to "טיפול שבועי", with the inspector's name and every check instruction marked. Shown as "Weekly service" in English; the code keeps the `wiggleTests` name so stored data and links don't change.

@@ -18,12 +18,16 @@ export interface PanelLayout<P extends string = string> {
   split: number;
   /** Heights of resizable panels in px; missing = natural height. */
   heights: Partial<Record<P, number>>;
+  /** Panels the user took off the page (2026-12-29); they keep their place for when they come back. */
+  hidden?: P[];
 }
 
 export interface PanelScreen<P extends string> {
   panels: readonly P[];
   /** Panels that scroll inside and so can be made taller or shorter. */
   resizable: readonly P[];
+  /** Panels the user may take off the page and add back. */
+  hideable: readonly P[];
   /** Limits of the start column's share of the width. */
   split: { min: number; max: number };
   defaults: PanelLayout<P>;
@@ -35,6 +39,7 @@ export interface PanelScreen<P extends string> {
 function panelScreen<const P extends string>(
   panels: readonly [P, ...P[]],
   resizable: readonly P[],
+  hideable: readonly P[],
   split: { min: number; max: number },
   defaults: PanelLayout<P>,
 ): PanelScreen<P> {
@@ -51,14 +56,18 @@ function panelScreen<const P extends string>(
       phone: list,
       split: z.number().min(split.min).max(split.max),
       heights: z.partialRecord(panel, z.number().int().min(PANEL_HEIGHT.min).max(PANEL_HEIGHT.max)),
+      hidden: z.array(panel).max(panels.length).optional(),
     })
     // Every panel exactly once in the columns, and once in the phone list.
-    .refine((l) => sameSet([...l.start, ...l.end]) && sameSet(l.phone), 'panels') as z.ZodType<
+    .refine((l) => sameSet([...l.start, ...l.end]) && sameSet(l.phone), 'panels')
+    // Only panels this page lets the user hide.
+    .refine((l) => (l.hidden ?? []).every((p) => hideable.includes(p)), 'hidden') as z.ZodType<
     PanelLayout<P>
   >;
   return {
     panels,
     resizable,
+    hideable,
     split,
     defaults,
     schema,
@@ -72,6 +81,8 @@ function panelScreen<const P extends string>(
 export const DASHBOARD_SCREEN = panelScreen(
   ['kpi', 'fuel', 'timeline', 'grid'],
   ['fuel', 'timeline'],
+  // Any dashboard section can go (Sagi, 2026-12-29: "if I don't want current fuel I remove it").
+  ['kpi', 'fuel', 'timeline', 'grid'],
   { min: 0.28, max: 0.62 },
   {
     start: ['kpi', 'fuel', 'timeline'],
@@ -87,6 +98,7 @@ export type DashboardPanel = (typeof DASHBOARD_SCREEN.panels)[number];
 export const VEHICLE_SCREEN = panelScreen(
   ['records', 'items', 'activity'],
   ['activity'],
+  [],
   { min: 0.55, max: 0.8 },
   {
     start: ['records', 'items'],
