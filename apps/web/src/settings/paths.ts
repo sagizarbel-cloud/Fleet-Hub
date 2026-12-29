@@ -9,6 +9,7 @@ export const SETTINGS_SECTIONS = [
   'users',
   'import',
   'backups',
+  'move',
   'live',
 ] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
@@ -28,6 +29,8 @@ export const SETTINGS_PATHS: Record<SettingsSection, { path: string; role: Role 
   import: { path: '/settings/import', role: 'ADMIN' },
   // Snapshots and rolling back (Sagi, 2026-12-29).
   backups: { path: '/settings/backups', role: 'ADMIN' },
+  // The Windows laptop's data: saving it there, comparing it on the server (Sagi, 2026-12-29).
+  move: { path: '/settings/move', role: 'ADMIN' },
   // Live data connections (2026-11-15): tokens for connected vehicles.
   live: { path: '/settings/live', role: 'ADMIN' },
 };

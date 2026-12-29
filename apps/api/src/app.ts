@@ -23,6 +23,7 @@ import { settingsRoutes } from './routes/settings';
 import { userRoutes } from './routes/users';
 import { importRoutes } from './routes/import';
 import { backupRoutes } from './routes/backups';
+import { laptopCopyRoutes } from './routes/laptop-copy';
 import { bulkGuardPlugin } from './lib/bulk-guard';
 import { fuelRoutes } from './routes/fuel';
 import { searchRoutes } from './routes/search';
@@ -114,6 +115,12 @@ export async function buildApp(env: Env, opts: FastifyServerOptions = {}) {
   await app.register(userRoutes, { prefix: '/api/users' });
   await app.register(importRoutes, { prefix: '/api/import', codeKey: env.FLEET_CODE_KEY });
   await app.register(backupRoutes, { prefix: '/api/backups' });
+  await app.register(laptopCopyRoutes, {
+    prefix: '/api/laptop-copy',
+    codeKey: env.FLEET_CODE_KEY,
+    uploadDir: env.UPLOAD_DIR,
+    bridgeDir: env.BACKUP_BRIDGE_DIR,
+  });
   await app.register(fuelRoutes, { prefix: '/api/fuel' });
   await app.register(searchRoutes, { prefix: '/api/search' });
   await app.register(telematicsRoutes, { prefix: '/api/telematics' });

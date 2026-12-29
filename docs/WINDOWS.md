@@ -64,8 +64,18 @@ To restore one (it first moves the current data aside to `data-before-restore-<t
 powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\FleetHub\tools\restore.ps1" -Backup "<path to the backup zip>"
 ```
 
-A backup restores on the same laptop setup. Moving the data to the Linux server later needs a
-`pg_dump` from the laptop's database (not included in this build); see PROGRESS "Later".
+A backup restores on the same laptop setup.
+
+## Moving the data to the server
+
+1. Update the laptop to the version the server runs, then open **Settings → Laptop data** there as
+   an admin and choose **Save to a file**. If vehicles have start codes, type a password for them.
+2. On the server's site, open **Settings → Laptop data** and choose that file. The page shows what
+   differs; nothing changes yet.
+3. A data owner picks which data stays. Using the laptop's asks for their password and saves a
+   snapshot first (**Settings → Backups** puts it back).
+
+Stop entering data on the laptop once the file is saved: later changes aren't in it.
 
 ## Removing it
 

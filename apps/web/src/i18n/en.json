@@ -914,7 +914,8 @@
       "report": "Printed reports",
       "live": "Live data",
       "permissions": "Permissions",
-      "backups": "Backups"
+      "backups": "Backups",
+      "move": "Laptop data"
     },
     "loadFailed": "Couldn't load this. Try again.",
     "mine": {
@@ -1121,8 +1122,7 @@
       "none": "No backups yet.",
       "stale": "No nightly backup in the last two days. Tell whoever looks after the server.",
       "by": "by {{name}}",
-      "files_one": "{{count}} file",
-      "files_other": "{{count}} files",
+      "files": "Files: {{count}}",
       "rollBack": "Roll back",
       "ownerOnly": "Only a data owner can roll back or import into a filled fleet.",
       "reason": {
@@ -1130,7 +1130,8 @@
         "manual": "Backup by request",
         "before-import": "Before an Excel import",
         "before-restore": "Before a rollback",
-        "other": "Snapshot"
+        "other": "Snapshot",
+        "before-laptop": "Before switching to the laptop's data"
       },
       "approve": {
         "password": "Your password",
@@ -1149,6 +1150,98 @@
         "warning": "The fleet already has data. A snapshot is saved first, so the import can be rolled back under Settings → Backups.",
         "submit": "Import",
         "working": "Saving a snapshot and importing…"
+      }
+    },
+    "move": {
+      "save": {
+        "title": "Save this laptop's data",
+        "hint": "Saves everything here as one file: vehicles, records, tools, receipts, photos and papers. Open it on the server's site under Settings → Laptop data. Nothing here changes.",
+        "codesPassword": "Password for the start codes",
+        "codesHint": "Start codes in the file: {{count}}. They're locked with this password (at least 8 characters), which is asked for again on the server.",
+        "codesShort": "Use at least 8 characters.",
+        "submit": "Save to a file",
+        "working": "Collecting everything…",
+        "failed": "Couldn't make the file. Nothing here changed.",
+        "done": "The file is in the Downloads folder. Changes made on this laptop from now on aren't in it."
+      },
+      "upload": {
+        "title": "Compare the laptop's data",
+        "hint": "Choose the file saved on the laptop under Settings → Laptop data. It's kept apart from the data here, and nothing changes until a data owner decides.",
+        "choose": "Choose the laptop's file",
+        "working": "Uploading… {{percent}}%",
+        "checking": "Checking and comparing…",
+        "error": {
+          "not_a_copy": "This isn't a file saved from Settings → Laptop data.",
+          "copy_damaged": "The file is damaged. Save it again on the laptop.",
+          "other_version": "The laptop and the server run different versions of Fleet Hub. Update the older one, then save the file again.",
+          "other": "The upload stopped. Check the connection and try again."
+        }
+      },
+      "server": "Server",
+      "laptop": "Laptop",
+      "only": {
+        "server": "Only on the server",
+        "laptop": "Only on the laptop"
+      },
+      "total": {
+        "vehicles": "Vehicles",
+        "items": "Tools and equipment",
+        "service": "Services",
+        "malfunctions": "Malfunctions",
+        "workCards": "Work cards",
+        "fluids": "Fluid additions",
+        "fuel": "Fill-ups",
+        "movements": "Location changes",
+        "transports": "Vehicle transports",
+        "inspections": "Inspections",
+        "wiggleTests": "Wiggle tests",
+        "vehicleDocs": "Vehicle documents",
+        "notes": "Notes",
+        "receipts": "Receipts",
+        "quotes": "Price quotes",
+        "files": "Photos and files"
+      },
+      "compare": {
+        "title": "Server and laptop side by side",
+        "what": "What",
+        "from": "The laptop's file was saved on {{date}} by {{name}}.",
+        "missingFiles": "Files listed on the laptop but already missing there, so not in the copy: {{count}}.",
+        "never": "Never",
+        "lastChange": "Last change",
+        "vehicles": "Differences by vehicle",
+        "vehiclesHint": "Different: {{changed}} of {{total}}. Open a vehicle to see what differs.",
+        "showAll": "Show vehicles that are the same too",
+        "same": "Every vehicle is the same in both.",
+        "items": "Tools in only one of them",
+        "blank": "Empty",
+        "fields": "Different details: {{count}}",
+        "records": "Different records: {{count}}",
+        "field": "Detail",
+        "status": "Status"
+      },
+      "ownerOnly": "Only a data owner can choose which data stays.",
+      "choose": {
+        "title": "Which data stays on the server?",
+        "hint": "One of the two stays as a whole; they aren't mixed.",
+        "server": "Keep the server's data",
+        "laptop": "Use the laptop's data"
+      },
+      "apply": {
+        "title": "Use the laptop's data?",
+        "warning": "The laptop's vehicles, records, tools, lists and files take the place of what's on the server now, for everyone. Accounts and passwords on the server stay.",
+        "undo": "What's on the server now is saved first, so this can be undone under Settings → Backups.",
+        "submit": "Use the laptop's data",
+        "working": "Saving a snapshot and switching…",
+        "codesPassword": "Password for the start codes",
+        "codesHint": "The one typed on the laptop when the file was saved.",
+        "codesWrong": "This isn't the password the file was saved with.",
+        "changed": "Another file was uploaded meanwhile. Close this and reload the page."
+      },
+      "discard": {
+        "title": "Keep the server's data?",
+        "body": "The uploaded copy is removed. Nothing changes on the server or on the laptop.",
+        "submit": "Keep the server's data",
+        "failed": "Couldn't remove the copy. Try again."
       }
     }
   },

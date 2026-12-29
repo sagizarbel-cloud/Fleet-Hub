@@ -1,0 +1,322 @@
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { Prisma } from '@prisma/client';
+import type { LaptopComparison, LaptopCopyState } from '@fleet-hub/shared';
+import { decryptStartCode, encryptStartCode } from '@fleet-hub/shared/crypto';
+import { loadTables, TABLES_KEPT, TABLES_MOVED, type Tables } from '../src/lib/laptop-file';
+import { createUser, login, makeApp, ORIGIN, PASSWORD } from './helpers';
+
+type App = Awaited<ReturnType<typeof makeApp>>;
+// Both installs use the one test database: the laptop's data is copied out, the database is
+// changed to stand for the server's, and applying the copy has to bring the first state back.
+let laptop: App;
+let server: App;
+let tmp: string;
+let timer: NodeJS.Timeout;
+let owner: string;
+let otherAdmin: string;
+let editor: string;
+let asked: string[][] = [];
+let answer = 'ok 2026-12-29-130000_snapshot_before-laptop';
+
+const laptopKey = randomBytes(32).toString('base64');
+const serverKey = randomBytes(32).toString('base64');
+const CODES = 'transfer-words';
+const FILE = `2026/12/${'ab'.repeat(16)}.pdf`;
+const THUMB = `2026/12/${'ab'.repeat(16)}.thumb.webp`;
+const laptopUploads = () => path.join(tmp, 'laptop-uploads');
+const serverUploads = () => path.join(tmp, 'server-uploads');
+
+const call = (
+  app: App,
+  method: 'GET' | 'POST' | 'DELETE',
+  url: string,
+  cookie: string,
+  payload?: object,
+) => app.inject({ method, url, headers: { cookie, origin: ORIGIN }, payload });
+const send = (cookie: string, body: Buffer, offset: number, size: number) =>
+  server.inject({
+    method: 'PUT',
+    url: `/api/laptop-copy/upload?offset=${offset}&size=${size}`,
+    headers: { cookie, origin: ORIGIN, 'content-type': 'application/octet-stream' },
+    payload: body,
+  });
+const state = async (app = server, cookie = owner) =>
+  (await call(app, 'GET', '/api/laptop-copy', cookie)).json<LaptopCopyState>();
+/** Ids and rows in a fixed order, leaving out the start codes, which are locked afresh. */
+const plain = (t: Tables) =>
+  Object.fromEntries(
+    Object.entries(t).map(([k, rows]) => [
+      k,
+      rows.map((r) => JSON.stringify({ ...r, startCodeEnc: undefined })).sort(),
+    ]),
+  );
+
+let copy: Buffer;
+let before: Tables;
+let typeId: string;
+let ghostEmail: string;
+
+beforeAll(async () => {
+  tmp = await mkdtemp(path.join(tmpdir(), 'fh-laptop-'));
+  const bridge = path.join(tmp, 'bridge');
+  await mkdir(bridge);
+  laptop = await makeApp(undefined, {}, { FLEET_CODE_KEY: laptopKey, UPLOAD_DIR: laptopUploads() });
+  server = await makeApp(
+    undefined,
+    {},
+    {
+      FLEET_CODE_KEY: serverKey,
+      UPLOAD_DIR: serverUploads(),
+      BACKUP_BRIDGE_DIR: bridge,
+      DATA_OWNERS: 'mover@fleethub.test',
+    },
+  );
+  const db = server.db;
+  await db.user.deleteMany({ where: { email: 'mover@fleethub.test' } });
+  const made = await createUser(server, 'ADMIN');
+  await db.user.update({ where: { email: made }, data: { email: 'mover@fleethub.test' } });
+  owner = await login(server, 'mover@fleethub.test');
+  otherAdmin = await login(server, await createUser(server, 'ADMIN'));
+  editor = await login(server, await createUser(server, 'EDITOR'));
+  ghostEmail = await createUser(server, 'EDITOR');
+  const ghost = await db.user.findUniqueOrThrow({ where: { email: ghostEmail } });
+
+  // Codes left by other tests are locked with a key these two installs don't have.
+  await db.vehicle.updateMany({ data: { startCodeEnc: null, hasStartCode: false } });
+  const type = await db.vehicleType.create({
+    data: {
+      code: 'lc_digger',
+      nameEn: 'Copy digger',
+      nameHe: 'מחפר העתקה',
+      category: 'EQUIPMENT',
+      usageUnit: 'HOURS',
+    },
+  });
+  typeId = type.id;
+  await db.vehicle.create({
+    data: {
+      serial: 'LC-1',
+      typeId,
+      make: 'Test',
+      model: 'One',
+      engineHours: 100,
+      purchasePrice: '1234.50',
+      hasStartCode: true,
+      startCodeEnc: encryptStartCode('4321', laptopKey),
+      services: {
+        create: [
+          { date: new Date('2026-11-02'), description: 'טיפול 500', createdById: ghost.id },
+          { date: new Date('2026-11-20'), description: 'Only on the laptop', cost: '99.90' },
+        ],
+      },
+      events: {
+        create: { type: 'VEHICLE_CREATED', occurredAt: new Date(), userId: ghost.id },
+      },
+    },
+  });
+  await db.vehicle.create({ data: { serial: 'LC-2', typeId, make: 'Test', model: 'Two' } });
+  // Saved the way a Windows install did.
+  await db.attachment.create({
+    data: {
+      ownerType: 'Vehicle',
+      ownerId: 'x',
+      fileName: 'a.pdf',
+      mimeType: 'application/pdf',
+      sizeBytes: 9,
+      storagePath: FILE.replaceAll('/', '\\'),
+      thumbPath: THUMB.replaceAll('/', '\\'),
+      uploadedById: ghost.id,
+    },
+  });
+  await mkdir(path.join(laptopUploads(), '2026/12'), { recursive: true });
+  await writeFile(path.join(laptopUploads(), FILE), '%PDF-test');
+
+  timer = setInterval(() => {
+    void (async () => {
+      for (const f of await readdir(bridge))
+        if (f.endsWith('.req')) {
+          const id = path.join(bridge, f.slice(0, -4));
+          asked.push((await readFile(`${id}.req`, 'utf8')).trim().split('\n'));
+          await rm(`${id}.req`);
+          await writeFile(`${id}.tmp`, answer);
+          await rename(`${id}.tmp`, `${id}.done`);
+        }
+    })().catch(() => {});
+  }, 50);
+});
+beforeEach(() => {
+  asked = [];
+});
+afterAll(async () => {
+  clearInterval(timer);
+  await server.db.attachment.deleteMany({ where: { fileName: 'a.pdf' } });
+  await server.db.vehicle.deleteMany({ where: { serial: { startsWith: 'LC-' } } });
+  await server.db.vehicleType.deleteMany({ where: { code: 'lc_digger' } });
+  await laptop.close();
+  await server.close();
+  await rm(tmp, { recursive: true, force: true });
+});
+
+it('knows every table: each one either moves or stays', () => {
+  expect([...TABLES_MOVED, ...TABLES_KEPT].sort()).toEqual(Object.keys(Prisma.ModelName).sort());
+});
+
+describe('saving the copy on the laptop', () => {
+  it('is for admins, and only on an install without the server backups', async () => {
+    expect((await call(laptop, 'POST', '/api/laptop-copy/export', editor, {})).statusCode).toBe(
+      403,
+    );
+    expect((await call(server, 'POST', '/api/laptop-copy/export', owner, {})).statusCode).toBe(404);
+    expect(await state(laptop)).toMatchObject({ mode: 'export', startCodes: 1 });
+  });
+
+  it('needs a password when there are start codes, and never holds one in the clear', async () => {
+    const none = await call(laptop, 'POST', '/api/laptop-copy/export', owner, {});
+    expect(none.statusCode).toBe(400);
+    expect(none.json().issues).toEqual([{ path: 'codesPassword', code: 'required' }]);
+
+    const res = await call(laptop, 'POST', '/api/laptop-copy/export', owner, {
+      codesPassword: CODES,
+    });
+    expect(res.statusCode).toBe(200);
+    copy = res.rawPayload;
+    expect(copy.length).toBe(Number(res.headers['content-length']));
+    before = await loadTables(server.db);
+    for (const a of before.Attachment)
+      for (const k of ['storagePath', 'thumbPath'])
+        if (typeof a[k] === 'string') a[k] = a[k].replaceAll('\\', '/');
+  });
+});
+
+describe('on the server', () => {
+  let shown: LaptopComparison;
+
+  beforeAll(async () => {
+    const db = server.db;
+    // Now the database plays the server: other hours, one service short, one vehicle apart.
+    const one = await db.vehicle.update({ where: { serial: 'LC-1' }, data: { engineHours: 150 } });
+    await db.serviceRecord.deleteMany({ where: { description: 'Only on the laptop' } });
+    await db.note.create({ data: { vehicleId: one.id, body: 'Only on the server' } });
+    await db.vehicle.delete({ where: { serial: 'LC-2' } });
+    await db.vehicle.create({ data: { serial: 'LC-3', typeId, make: 'Test', model: 'Three' } });
+    await db.attachment.deleteMany({ where: { fileName: 'a.pdf' } });
+    // Someone the server doesn't know.
+    await db.event.updateMany({ where: { user: { email: ghostEmail } }, data: { userId: null } });
+    await db.user.delete({ where: { email: ghostEmail } });
+  });
+
+  it('refuses anything that is not a whole copy', async () => {
+    expect((await send(editor, Buffer.from('x'), 0, 1)).statusCode).toBe(403);
+    const junk = randomBytes(200);
+    expect((await send(owner, junk, 0, junk.length)).json().error).toBe('not_a_copy');
+    const damaged = Buffer.from(copy);
+    damaged[damaged.length - 40]! ^= 1;
+    expect((await send(owner, damaged, 0, damaged.length)).json().error).toBe('copy_damaged');
+    expect((await send(owner, copy.subarray(10), 10, copy.length)).statusCode).toBe(409);
+    expect((await state()).comparison).toBeNull();
+  });
+
+  it('takes the copy in parts and changes nothing yet', async () => {
+    const mine = plain(await loadTables(server.db));
+    const half = Math.floor(copy.length / 2);
+    const first = await send(owner, copy.subarray(0, half), 0, copy.length);
+    expect(first.json()).toEqual({ done: false });
+    const last = await send(owner, copy.subarray(half), half, copy.length);
+    expect(last.json()).toEqual({ done: true });
+    expect(plain(await loadTables(server.db))).toEqual(mine);
+  });
+
+  it('shows what differs, vehicle by vehicle', async () => {
+    const res = await call(server, 'GET', '/api/laptop-copy', owner);
+    expect(res.body).not.toContain('4321');
+    expect(res.body).not.toContain('startCodeEnc');
+    shown = res.json<LaptopCopyState>().comparison!;
+    expect(shown).toMatchObject({
+      exportedBy: 'Test ADMIN',
+      files: 1,
+      missingFiles: expect.any(Number),
+      startCodes: 1,
+    });
+    expect(shown.missingFiles).toBeGreaterThanOrEqual(1);
+    const by = (serial: string) => shown.vehicles.find((v) => v.serial === serial);
+    expect(by('LC-1')).toMatchObject({
+      on: 'both',
+      fields: [{ key: 'engineHours', server: 150, laptop: 100 }],
+    });
+    expect(by('LC-1')!.records).toHaveLength(2);
+    expect(by('LC-1')!.records).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ on: 'server', kind: 'notes', text: 'Only on the server' }),
+        { on: 'laptop', kind: 'service', date: '2026-11-20', text: 'Only on the laptop' },
+      ]),
+    );
+    expect(by('LC-2')!.on).toBe('laptop');
+    expect(by('LC-3')!.on).toBe('server');
+  });
+
+  it("changes nothing without a data owner's password, the codes password and a snapshot", async () => {
+    const mine = plain(await loadTables(server.db));
+    const apply = (cookie: string, extra: object) =>
+      call(server, 'POST', '/api/laptop-copy/apply', cookie, {
+        password: PASSWORD,
+        codesPassword: CODES,
+        copyId: shown.copyId,
+        ...extra,
+      });
+    expect((await apply(otherAdmin, {})).json().error).toBe('owner_only');
+    expect((await apply(owner, { password: 'nope' })).json().issues[0].path).toBe('password');
+    expect((await apply(owner, { codesPassword: 'not-the-words' })).json().issues).toEqual([
+      { path: 'codesPassword', code: 'wrong' },
+    ]);
+    expect((await apply(owner, { copyId: 'another' })).json().error).toBe('copy_changed');
+    expect(asked).toEqual([]);
+    const ok = answer;
+    answer = 'failed';
+    expect((await apply(owner, {})).json().error).toBe('backup_failed');
+    answer = ok;
+    expect(plain(await loadTables(server.db))).toEqual(mine);
+  });
+
+  it("puts the laptop's data in place and keeps the server's accounts", async () => {
+    const res = await call(server, 'POST', '/api/laptop-copy/apply', owner, {
+      password: PASSWORD,
+      codesPassword: CODES,
+      copyId: shown.copyId,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(asked.map((a) => a.slice(0, 2))).toEqual([['snapshot', 'before-laptop']]);
+
+    const ghost = await server.db.user.findUniqueOrThrow({ where: { email: ghostEmail } });
+    expect(ghost).toMatchObject({ active: false, role: 'VIEWER' });
+    // Every row is back as it was, apart from who that person is on this server.
+    const old = before.Event.find(
+      (e) =>
+        e.vehicleId &&
+        e.userId &&
+        String(e.type) === 'VEHICLE_CREATED' &&
+        before.Vehicle.some((v) => v.id === e.vehicleId && v.serial === 'LC-1'),
+    )!.userId as string;
+    const want = JSON.parse(JSON.stringify(plain(before)).replaceAll(old, ghost.id)) as ReturnType<
+      typeof plain
+    >;
+    for (const rows of Object.values(want)) rows.sort();
+    expect(plain(await loadTables(server.db))).toEqual(want);
+
+    const one = await server.db.vehicle.findUniqueOrThrow({ where: { serial: 'LC-1' } });
+    expect(decryptStartCode(one.startCodeEnc!, serverKey)).toBe('4321');
+    expect(await readFile(path.join(serverUploads(), FILE), 'utf8')).toBe('%PDF-test');
+    // Still signed in, and the copy is gone.
+    expect((await state()).comparison).toBeNull();
+  });
+
+  it('drops the copy when the server data is kept', async () => {
+    await send(owner, copy, 0, copy.length);
+    expect((await call(server, 'DELETE', '/api/laptop-copy', otherAdmin)).statusCode).toBe(403);
+    expect((await call(server, 'DELETE', '/api/laptop-copy', owner)).statusCode).toBe(204);
+    expect((await state()).comparison).toBeNull();
+  });
+});

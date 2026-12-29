@@ -9,7 +9,7 @@ import { useBackups, useCreateBackup, useRestoreBackup } from './api';
 import { ApproveSheet } from './ApproveSheet';
 import { SettingsSkeleton } from './SettingsPage';
 
-const REASONS = ['daily', 'manual', 'before-import', 'before-restore'] as const;
+const REASONS = ['daily', 'manual', 'before-import', 'before-laptop', 'before-restore'] as const;
 const reasonOf = (r: string) => REASONS.find((k) => k === r) ?? 'other';
 const STALE_MS = 48 * 3_600_000;
 
@@ -46,7 +46,12 @@ export function BackupsAdmin() {
       </div>
     );
   const { enabled, canApprove, items } = backups.data;
-  if (!enabled) return <p className="glass text-muted p-4 text-sm">{t('settings.backups.off')}</p>;
+  if (!enabled)
+    return (
+      <p className="glass text-muted p-4 text-sm" data-testid="backups">
+        {t('settings.backups.off')}
+      </p>
+    );
 
   const nightly = items.find((b) => b.kind === 'nightly');
   const stale = items.length > 0 && (!nightly || now - Date.parse(nightly.at) > STALE_MS);
