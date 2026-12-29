@@ -38,6 +38,7 @@ const vehicleTypes: {
 const fluidTypes = [
   { code: 'engine_oil', nameEn: 'Engine oil', nameHe: 'שמן מנוע' },
   { code: 'hydraulic_oil', nameEn: 'Hydraulic oil', nameHe: 'שמן הידראולי' },
+  { code: 'transmission_oil', nameEn: 'Transmission oil', nameHe: 'שמן ממסרת' },
   { code: 'coolant', nameEn: 'Coolant', nameHe: 'נוזל קירור' },
   { code: 'brake_fluid', nameEn: 'Brake fluid', nameHe: 'נוזל בלמים' },
   { code: 'adblue', nameEn: 'AdBlue', nameHe: 'AdBlue' },

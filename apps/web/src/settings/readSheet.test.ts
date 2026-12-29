@@ -70,6 +70,35 @@ describe('readWorkbook', () => {
   });
 });
 
+describe('a real fleet workbook (2026-12-29, made-up values)', () => {
+  it('opens even when a formula left text in a date-formatted cell', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Card');
+    ws.addRow(['Unit', 'Test until']);
+    ws.addRow(['FS1', { formula: 'IFERROR(1/0,"-")', result: '-' }]);
+    ws.getCell('B2').numFmt = 'dd/mm/yy';
+    const data = (await wb.xlsx.writeBuffer()) as ArrayBuffer;
+    const [card] = await readWorkbook(data);
+    expect(card!.rows[0]![0]).toBe('FS1');
+  });
+
+  it('passes over an older, shorter header row above the real one', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Faults');
+    ws.addRow(['כלי', 'תאריך', 'תיאור תקלה']);
+    ws.addRow(['מזהה תקלה', 'תאריך פתיחה', 'מזהה כלי', 'תיאור תקלה', 'סטטוס']);
+    ws.addRow(['F-1', '23/11/2026', 'FS1', 'Test fault', 'בטיפול']);
+    const [faults] = await readWorkbook((await wb.xlsx.writeBuffer()) as ArrayBuffer);
+    expect(faults!.headerRow).toBe(2);
+    expect(guessMapping('malfunctions', faults!.headers, faults!.rows)).toMatchObject({
+      serial: 2,
+      reportedAt: 1,
+      description: 3,
+      state: 4,
+    });
+  });
+});
+
 describe('the sample sheets in docs/samples', () => {
   for (const [file, target] of Object.entries(SAMPLE_TARGETS))
     it(`${file}: every sheet's headers are found and its must-have columns matched`, async () => {
