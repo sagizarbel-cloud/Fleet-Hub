@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { serveWeb } from '../src/plugins/web-static';
+import { serveWeb, WEB_CSP } from '../src/plugins/web-static';
 import { makeApp } from './helpers';
 
 describe('serving the web build (WEB_DIR)', () => {
@@ -27,7 +27,8 @@ describe('serving the web build (WEB_DIR)', () => {
       expect(page.statusCode).toBe(200);
       expect(page.body).toContain('<title>Fleet Hub</title>');
       expect(page.headers['cache-control']).toBe('no-cache');
-      expect(page.headers['content-security-policy']).toBeUndefined();
+      expect(page.headers['content-security-policy']).toBe(WEB_CSP);
+      expect(WEB_CSP).toMatch(/script-src 'self';/);
     }
   });
 
@@ -39,5 +40,12 @@ describe('serving the web build (WEB_DIR)', () => {
     expect(out.body).not.toBe('no');
     expect((await app.inject({ method: 'POST', url: '/x' })).statusCode).toBe(404);
     expect((await app.inject({ url: '/api/health' })).statusCode).toBe(200);
+  });
+
+  it('uses the same page CSP as the Caddyfiles', () => {
+    for (const f of ['Caddyfile', 'Caddyfile.tunnel']) {
+      const caddy = readFileSync(path.join(import.meta.dirname, '../../../deploy', f), 'utf8');
+      expect(caddy).toContain(`header Content-Security-Policy "${WEB_CSP}"`);
+    }
   });
 });

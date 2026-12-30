@@ -142,6 +142,26 @@ describe('ingest', () => {
     expect(res.statusCode).toBe(401);
   });
 
+  it('slows an address that keeps trying wrong tokens, without blocking real connections', async () => {
+    const serial = await vehicle();
+    const { token } = await connection(serial);
+    const from = (ip: string, t: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/telematics/v1/readings',
+        remoteAddress: ip,
+        headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' },
+        payload: JSON.stringify({ fuelLevelPct: 40 }),
+      });
+    for (let i = 0; i < 10; i++)
+      expect((await from('203.0.113.7', `fhl_guess${i}`)).statusCode).toBe(401);
+    expect((await from('203.0.113.7', 'fhl_guess10')).statusCode).toBe(429);
+    // Refused before the token is even looked at, so a right guess now wouldn't help either.
+    expect((await from('203.0.113.7', token)).statusCode).toBe(429);
+    // Other addresses are unaffected.
+    expect((await from('203.0.113.8', token)).statusCode).toBe(200);
+  });
+
   it('a vehicle tracker posts a single reading without naming the vehicle', async () => {
     const serial = await vehicle();
     const { token } = await connection(serial);
