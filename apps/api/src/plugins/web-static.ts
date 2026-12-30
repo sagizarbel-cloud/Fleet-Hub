@@ -24,6 +24,13 @@ const TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
+/**
+ * The web app's pages may run only their own scripts (no inline or injected ones); inline styles
+ * stay allowed for animations. Keep in step with the Caddyfiles in deploy/.
+ */
+export const WEB_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
 async function fileAt(p: string) {
   try {
     const s = await stat(p);
@@ -57,9 +64,9 @@ export function serveWeb(app: FastifyInstance, root: string) {
       info = await fileAt(file);
       if (!info) return reply.status(404).send({ error: 'not_found' });
     }
-    // The app's own pages: the API's strict CSP is for JSON, not for the web app.
-    reply.removeHeader('content-security-policy');
+    // The app's own pages: the API's strict CSP is for JSON; the web app gets its own.
     reply
+      .header('content-security-policy', WEB_CSP)
       .header('content-type', TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream')
       .header('content-length', info.size)
       .header('x-frame-options', 'DENY')

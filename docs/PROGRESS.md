@@ -9,6 +9,10 @@
 
 <!-- One entry per finished phase: date, what shipped, anything deferred. Newest first. -->
 
+### Security hardening before live machine data — 2026-12-30
+
+- Sagi asked for a security review before connecting machine data once or twice a day (review doc in the project thread). On the server, SSH now takes keys only and the firewall lets in only Tailscale (done by Sagi, not in the repo). In the repo: the web app's pages get a Content-Security-Policy (only its own scripts run; the theme script moved from inline to `public/boot.js`), set in both Caddyfiles and by the api when it serves the laptop install, with a test that keeps the three in step; the live-data ingest refuses an address for 10 minutes after 10 wrong tokens; cloudflared is pinned to 2026.12.2. Checked the production build in Chromium in English and Hebrew at 1440 and 390 px on dashboard, fleet table, vehicle, settings, drawings and receipts: no CSP violations or errors. Deferred: off-server backup copy (Sagi will handle later).
+
 ### Open tabs survive a server update — 2026-12-30
 
 - Sagi's report: the fleet table showed "Unexpected Application Error! 'text/html' is not a valid JavaScript MIME type" on an iPhone. Cause: a tab opened before the 08:45 server update asked for the old build's fleet-table file, and Caddy answered with index.html. Now Caddy (both Caddyfiles) answers a missing `/assets/` file with 404, the app reloads itself once when a lazy file fails to load (`vite:preloadError` and a route error page, 10 s guard against loops), and any page that crashes shows a translated "This page didn't load" with a Reload button instead of React Router's developer message. Checked with Playwright at iPhone and desktop widths in English and Hebrew by failing the fleet-table file once (reloads into the table) and always (error page).
@@ -329,7 +333,6 @@ Round 3 (Sagi, 2026-11-05):
 - Current fuel: a tank size per vehicle (litres ↔ percent when only one is sent); a fill-up record setting the level to full; a low-fuel alert or timeline entry when a live level crosses 20%; a fuel level chart from the reading history; more live values (location) through the same ingest (engine hours done 2026-11-22)
 
 - Dashboard KPI cards at 390 px: "Open malfunctions" and "Spent this month" sit tight against their numbers, and the shekel sign touches the digit (seen on the empty fleet)
-- A content security policy for the web app (the api already has a strict one)
 - Excel import of the new work card, movement and extra fields; extra fields on other record kinds
 - Excel import and export of the transport log; transport costs in the fleet cost totals
 - Count location-change costs in the fleet cost totals (only the vehicle report sums them now)

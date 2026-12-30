@@ -31,6 +31,10 @@ http://{$DOMAIN} {
 
 	handle {
 		root * /srv
+		# The web app may run only its own scripts: an injected <script> or onclick= is refused by
+		# the browser. Inline styles stay allowed (the app animates with style attributes).
+		# Keep in step with WEB_CSP in apps/api/src/plugins/web-static.ts.
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		@assets path /assets/*
 		header @assets Cache-Control "public, max-age=31536000, immutable"
 		@pages not path /assets/*

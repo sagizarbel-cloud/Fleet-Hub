@@ -68,7 +68,7 @@ Any other field is ignored, so a provider can pass its own data along.
 - `422`: every reading was ignored (same body as above).
 - `400`: the body isn't one of the three shapes, or has more than 500 readings.
 - `401` `{ "error": "bad_token" }`: missing, wrong or turned-off token.
-- `429`: more than 120 requests a minute on one connection. Batch readings instead.
+- `429`: more than 120 requests a minute on one connection (batch readings instead), or 10 wrong tokens from one address in 10 minutes (that address then waits out the 10 minutes, even with a right token).
 
 A reading older than the vehicle's current level is kept in the history but doesn't replace it, so late or out-of-order deliveries are safe to send. Retrying the same reading after a network error is harmless.
 
@@ -94,7 +94,7 @@ In development, `pnpm fuel:simulate [serial …]` makes a connection called _Sim
 - Open dashboards hold a server-sent events stream (`GET /api/fuel/stream`, signed-in users only). Each new current level is pushed as `event: level` with `{ serial, pct, liters, at, source }`. The browser reconnects by itself and reloads the list after a drop. The stream checks every 5 minutes that its session is still valid.
 - The stream fans out inside the one api process. Running more than one api container would need Postgres `LISTEN/NOTIFY` in `apps/api/src/lib/live-fuel.ts`.
 - Caddy flushes event streams as they come. Not yet checked on the server: that the site's `encode zstd gzip` doesn't hold them back. After deploy, open the dashboard, post a reading with `curl` (above) and watch the row change at once; if it only changes on reload, exclude `/api/fuel/stream` from `encode` in the Caddyfile. Behind another proxy (nginx), turn buffering off for that path (the api also sends `X-Accel-Buffering: no`).
-- The ingest route needs no cookie and no `Origin`; it is reached only with a connection token, and the token's hash is the rate-limit key.
+- The ingest route needs no cookie and no `Origin`; it is reached only with a connection token, and the token's hash is the rate-limit key. Wrong tokens are also counted per address (in memory), so guessing tokens gets an address shut out for 10 minutes.
 
 ## Constants
 

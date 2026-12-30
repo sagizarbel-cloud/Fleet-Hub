@@ -16,6 +16,9 @@ import { requireRole } from '../plugins/auth';
 const INGEST_PER_MINUTE = 120;
 /** lastSeenAt is written at most this often per connection, not on every request. */
 const SEEN_EVERY_MS = 60_000;
+/** Wrong or missing tokens allowed per address in a window; then that address waits it out. */
+const BAD_TOKENS_PER_WINDOW = 10;
+const BAD_TOKEN_WINDOW_MS = 10 * 60_000;
 
 const bearer = (req: FastifyRequest) => {
   const h = req.headers.authorization ?? '';
@@ -157,6 +160,19 @@ export const telematicsRoutes: FastifyPluginAsync = async (app) => {
 
   const lastSeenWrite = new Map<string, number>();
 
+  // The per-connection limit below can't slow someone trying random tokens (each guess is a new
+  // key), so failed attempts are also counted per address, in memory (one api process).
+  const badTokens = new Map<string, { count: number; since: number }>();
+  const badTokenEntry = (ip: string, now: number) => {
+    const e = badTokens.get(ip);
+    if (e && now - e.since < BAD_TOKEN_WINDOW_MS) return e;
+    if (badTokens.size > 10_000)
+      for (const [k, v] of badTokens) if (now - v.since >= BAD_TOKEN_WINDOW_MS) badTokens.delete(k);
+    const fresh = { count: 0, since: now };
+    badTokens.set(ip, fresh);
+    return fresh;
+  };
+
   app.post(
     '/v1/readings',
     {
@@ -172,6 +188,8 @@ export const telematicsRoutes: FastifyPluginAsync = async (app) => {
       },
     },
     async (req, reply) => {
+      const bad = badTokenEntry(req.ip, Date.now());
+      if (bad.count >= BAD_TOKENS_PER_WINDOW) throw new HttpError(429, 'rate_limited');
       const token = bearer(req);
       const device = token
         ? await app.db.telematicsDevice.findUnique({
@@ -183,7 +201,10 @@ export const telematicsRoutes: FastifyPluginAsync = async (app) => {
             },
           })
         : null;
-      if (!device || !device.active) throw new HttpError(401, 'bad_token');
+      if (!device || !device.active) {
+        bad.count++;
+        throw new HttpError(401, 'bad_token');
+      }
 
       const { readings } = parse(fuelIngestBody, req.body);
       const now = Date.now();
