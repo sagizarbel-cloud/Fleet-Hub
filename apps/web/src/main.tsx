@@ -5,6 +5,9 @@ import { MotionConfig } from 'motion/react';
 import './i18n';
 import './styles.css';
 import { App } from './App';
+import { watchForNewVersion } from './lib/newVersion';
+
+watchForNewVersion();
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
