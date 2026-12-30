@@ -6,6 +6,7 @@ import { AREA_ROUTES } from '@/layout/nav';
 import { LoginPage } from '@/pages/LoginPage';
 import { ResetPage } from '@/pages/ResetPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { RouteError } from '@/pages/RouteError';
 
 // Hidden review pages stay out of the main bundle.
 const DrawingsPage = lazy(() =>
@@ -47,10 +48,11 @@ const I18nCheckPage = lazy(() =>
 );
 
 const router = createBrowserRouter([
-  { path: '/login', element: <LoginPage /> },
-  { path: '/reset/:token', element: <ResetPage /> },
+  { path: '/login', element: <LoginPage />, errorElement: <RouteError /> },
+  { path: '/reset/:token', element: <ResetPage />, errorElement: <RouteError /> },
   {
     element: <AppShell />,
+    errorElement: <RouteError />,
     children: [
       // Dashboard, fleet table and vehicle page share one persistent layout (SPEC 5.2).
       {

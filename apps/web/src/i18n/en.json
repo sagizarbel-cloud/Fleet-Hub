@@ -67,6 +67,13 @@
     "title": "Page not found",
     "back": "Back to the dashboard"
   },
+  "routeError": {
+    "title": "This page didn’t load",
+    "hint": "Something went wrong. Reloading usually fixes it.",
+    "staleHint": "Fleet Hub was updated while this tab was open. Reload to get the new version.",
+    "updating": "Loading the new version…",
+    "reload": "Reload"
+  },
   "i18nCheck": {
     "title": "Translation check",
     "allGood": "Every key has a Hebrew value ({{count}} keys).",

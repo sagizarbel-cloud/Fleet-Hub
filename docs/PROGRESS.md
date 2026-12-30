@@ -9,6 +9,10 @@
 
 <!-- One entry per finished phase: date, what shipped, anything deferred. Newest first. -->
 
+### Open tabs survive a server update — 2026-12-30
+
+- Sagi's report: the fleet table showed "Unexpected Application Error! 'text/html' is not a valid JavaScript MIME type" on an iPhone. Cause: a tab opened before the 08:45 server update asked for the old build's fleet-table file, and Caddy answered with index.html. Now Caddy (both Caddyfiles) answers a missing `/assets/` file with 404, the app reloads itself once when a lazy file fails to load (`vite:preloadError` and a route error page, 10 s guard against loops), and any page that crashes shows a translated "This page didn't load" with a Reload button instead of React Router's developer message. Checked with Playwright at iPhone and desktop widths in English and Hebrew by failing the fleet-table file once (reloads into the table) and always (error page).
+
 ### Dashboard sections removable — 2026-12-29
 
 - Sagi's ask: remove and add back dashboard sections (e.g. Current fuel), resize them, saved per user. In Arrange panels each dashboard section has a remove button (crossed-out eye); a removed one stays in its place as a slim bar with "Add back" while arranging, and isn't drawn (or loaded) otherwise. Saved with the account's panel layout (`hidden` in the layout JSON, no migration); Reset to default brings everything back. A wide column left empty gives the other the full width. Vehicle page panels can't be removed (only the dashboard was asked for). Resizing (column width, list heights) was already there from 2026-11-22 and checked on desktop and phone.
