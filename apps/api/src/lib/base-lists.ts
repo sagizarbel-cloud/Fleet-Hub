@@ -4,7 +4,7 @@
 import type { PrismaClient, VehicleCategory } from '@prisma/client';
 import type { VehicleTypeCode } from '@fleet-hub/shared';
 
-const vehicleTypes: {
+export const vehicleTypes: {
   code: VehicleTypeCode;
   nameEn: string;
   nameHe: string;
@@ -35,7 +35,7 @@ const vehicleTypes: {
   { code: 'other', nameEn: 'Other', nameHe: 'אחר', category: 'EQUIPMENT' },
 ];
 
-const fluidTypes = [
+export const fluidTypes = [
   { code: 'engine_oil', nameEn: 'Engine oil', nameHe: 'שמן מנוע' },
   { code: 'hydraulic_oil', nameEn: 'Hydraulic oil', nameHe: 'שמן הידראולי' },
   { code: 'transmission_oil', nameEn: 'Transmission oil', nameHe: 'שמן ממסרת' },
@@ -46,7 +46,7 @@ const fluidTypes = [
 ];
 
 /** Fuel types for fuel entries (Revisions 1). The migration adds the same two to older installs. */
-const fuelTypes = [
+export const fuelTypes = [
   { code: 'diesel', nameEn: 'Diesel', nameHe: 'סולר' },
   { code: 'petrol_95', nameEn: 'Petrol 95', nameHe: 'בנזין 95' },
 ];

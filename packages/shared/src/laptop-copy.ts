@@ -14,6 +14,8 @@ export const laptopPartQuery = z.object({
   size: z.coerce.number().int().min(1).max(LAPTOP_COPY_MAX),
 });
 export const laptopApplyBody = z.object({
+  /** `merge` adds what only the server has and doesn't conflict (Sagi, 2026-12-30). */
+  how: z.enum(['laptop', 'merge']),
   password: z.string().min(1).max(200),
   codesPassword: z.string().max(200).optional(),
   /** The copy the user was looking at, so another one can't slip in under the same page. */
@@ -84,10 +86,31 @@ export interface CopyVehicle {
   status: Sides<VehicleStatus | null>;
   fields: ({ key: CopyField } & Sides<CopyValue>)[];
   /** Records that only one of the copies has. */
-  records: { on: 'server' | 'laptop'; kind: CopyKind; date: string; text: string }[];
+  records: {
+    on: 'server' | 'laptop';
+    /** Only on the server, but the laptop has its own version: a merge keeps the laptop's. */
+    clash: boolean;
+    kind: CopyKind;
+    date: string;
+    text: string;
+  }[];
+}
+
+/** What a merge does: the laptop's data stays whole, and these come from the server. */
+export interface MergeSummary {
+  vehicles: number;
+  items: number;
+  records: number;
+  /** Details blank on the laptop, filled in from the server. */
+  details: number;
+  /** Details that differ, where the laptop's value stays. */
+  keptDetails: number;
+  /** Server records left out because the laptop has its own version of them. */
+  keptRecords: number;
 }
 
 export interface LaptopComparison {
+  merge: MergeSummary;
   copyId: string;
   exportedAt: string;
   exportedBy: string;

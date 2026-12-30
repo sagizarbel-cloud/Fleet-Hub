@@ -24,7 +24,10 @@ import {
   TABLES_MOVED,
   takeStartCodes,
   type Row,
+  type Tables,
 } from '../lib/laptop-file';
+import { mergeCopies } from '../lib/laptop-merge';
+import { refreshStatus } from '../lib/status';
 import { newToken } from '../lib/tokens';
 import { resolveStored } from '../lib/uploads';
 import { requireRole } from '../plugins/auth';
@@ -85,6 +88,9 @@ export const laptopCopyRoutes: FastifyPluginAsync<{
     const copy = await staged();
     if (!copy) return { ...base, mode: 'compare' };
     const { header } = copy;
+    const mine = await loadTables(app.db);
+    const { summary, clashes } = mergeCopies(mine, header.tables);
+    const differences = compareCopies(mine, header.tables, clashes);
     return {
       ...base,
       mode: 'compare',
@@ -95,7 +101,13 @@ export const laptopCopyRoutes: FastifyPluginAsync<{
         files: header.files.length,
         missingFiles: header.missingFiles,
         startCodes: header.tables.Vehicle.filter((v) => v.startCodeEnc).length,
-        ...compareCopies(await loadTables(app.db), header.tables),
+        ...differences,
+        merge: {
+          ...summary,
+          keptDetails: differences.vehicles
+            .flatMap((v) => v.fields)
+            .filter((f) => f.server !== null && f.laptop !== null).length,
+        },
       },
     };
   });
@@ -187,7 +199,7 @@ export const laptopCopyRoutes: FastifyPluginAsync<{
     return reply.status(204).send();
   });
 
-  // Use the laptop's data instead of the server's.
+  // Use the laptop's data instead of the server's, or with what only the server has added to it.
   app.post('/apply', { ...admin, config: APPROVAL_LIMIT }, async (req) => {
     onServer();
     const body = parse(laptopApplyBody, req.body);
@@ -200,7 +212,10 @@ export const laptopCopyRoutes: FastifyPluginAsync<{
     await takeStartCodes(header, codeKey, body.codesPassword);
 
     const undo = await app.bulk.alone(async () => {
-      const name = await app.bulk.snapshot('before-laptop', me.name);
+      const name = await app.bulk.snapshot(
+        body.how === 'merge' ? 'before-merge' : 'before-laptop',
+        me.name,
+      );
 
       // Files first: until the rows name them they are only spare files.
       let at = filesAt;
@@ -243,29 +258,38 @@ export const laptopCopyRoutes: FastifyPluginAsync<{
               }));
             ids.set(u.id, known.id);
           }
+          const theirs = Object.fromEntries(
+            TABLES_MOVED.map((t) => [
+              t,
+              header.tables[t].map((r): Row => {
+                const row = { ...r };
+                for (const key of USER_KEYS)
+                  if (row[key]) row[key] = ids.get(row[key]) ?? (t === 'Quote' ? me.id : null);
+                return row;
+              }),
+            ]),
+          ) as Tables;
+          const merged = body.how === 'merge' ? mergeCopies(await loadTables(tx), theirs) : null;
+          const tables = merged?.tables ?? theirs;
           await tx.$executeRawUnsafe(
             `TRUNCATE ${[...TABLES_MOVED].map((t) => `"${t}"`).join(', ')}`,
           );
           for (const t of TABLES_MOVED) {
-            const rows = header.tables[t].map((r): Row => {
-              const row = { ...r };
-              for (const key of USER_KEYS)
-                if (row[key]) row[key] = ids.get(row[key]) ?? (t === 'Quote' ? me.id : null);
-              return row;
-            });
+            const rows = tables[t];
             for (let i = 0; i < rows.length; i += ROWS_AT_ONCE)
               await tx.$executeRawUnsafe(
                 `INSERT INTO "${t}" SELECT * FROM jsonb_populate_recordset(NULL::"${t}", $1::text::jsonb)`,
                 JSON.stringify(rows.slice(i, i + ROWS_AT_ONCE)),
               );
           }
+          for (const id of merged?.touched ?? []) await refreshStatus(tx, id, me.id);
           await tx.auditLog.create({
             data: {
               userId: me.id,
-              action: 'laptop.apply',
+              action: merged ? 'laptop.merge' : 'laptop.apply',
               targetType: 'LaptopCopy',
               targetId: header.id,
-              meta: { undo: name, exportedAt: header.exportedAt },
+              meta: { undo: name, exportedAt: header.exportedAt, ...merged?.summary },
               ip: req.ip,
             },
           });

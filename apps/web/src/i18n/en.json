@@ -1131,7 +1131,8 @@
         "before-import": "Before an Excel import",
         "before-restore": "Before a rollback",
         "other": "Snapshot",
-        "before-laptop": "Before switching to the laptop's data"
+        "before-laptop": "Before switching to the laptop's data",
+        "before-merge": "Before merging in the laptop's data"
       },
       "approve": {
         "password": "Your password",
@@ -1217,14 +1218,16 @@
         "fields": "Different details: {{count}}",
         "records": "Different records: {{count}}",
         "field": "Detail",
-        "status": "Status"
+        "status": "Status",
+        "clash": "Not merged: the laptop has its own version"
       },
       "ownerOnly": "Only a data owner can choose which data stays.",
       "choose": {
-        "title": "Which data stays on the server?",
-        "hint": "One of the two stays as a whole; they aren't mixed.",
+        "title": "What goes on the server?",
+        "hint": "Merging keeps everything from the laptop and adds what only the server has. Or keep one of the two as a whole.",
         "server": "Keep the server's data",
-        "laptop": "Use the laptop's data"
+        "laptop": "Use the laptop's data",
+        "merge": "Merge them"
       },
       "apply": {
         "title": "Use the laptop's data?",
@@ -1242,6 +1245,14 @@
         "body": "The uploaded copy is removed. Nothing changes on the server or on the laptop.",
         "submit": "Keep the server's data",
         "failed": "Couldn't remove the copy. Try again."
+      },
+      "merge": {
+        "plan": "What merging does",
+        "adds": "Adds from the server: vehicles: {{vehicles}}, tools: {{items}}, records: {{records}}, details that are empty on the laptop: {{details}}.",
+        "keeps": "Keeps the laptop's version where the two differ: details: {{details}}, records: {{records}}.",
+        "title": "Merge the two?",
+        "warning": "Everything from the laptop goes to the server, for everyone. From what's on the server now, only what doesn't conflict with it stays. Accounts and passwords on the server stay.",
+        "submit": "Merge them"
       }
     }
   },
