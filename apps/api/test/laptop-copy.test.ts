@@ -153,9 +153,11 @@ beforeEach(() => {
 });
 afterAll(async () => {
   clearInterval(timer);
+  await server.db.importRun.deleteMany({ where: { fileName: 'f', sheet: 's' } });
   await server.db.attachment.deleteMany({ where: { fileName: 'a.pdf' } });
   await server.db.vehicle.deleteMany({ where: { serial: { startsWith: 'LC-' } } });
   await server.db.vehicleType.deleteMany({ where: { code: 'lc_digger' } });
+  await server.db.location.deleteMany({ where: { code: 'lc_loc' } });
   await laptop.close();
   await server.close();
   await rm(tmp, { recursive: true, force: true });
@@ -251,7 +253,13 @@ describe('on the server', () => {
     expect(by('LC-1')!.records).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ on: 'server', kind: 'notes', text: 'Only on the server' }),
-        { on: 'laptop', kind: 'service', date: '2026-11-20', text: 'Only on the laptop' },
+        {
+          on: 'laptop',
+          clash: false,
+          kind: 'service',
+          date: '2026-11-20',
+          text: 'Only on the laptop',
+        },
       ]),
     );
     expect(by('LC-2')!.on).toBe('laptop');
@@ -262,6 +270,7 @@ describe('on the server', () => {
     const mine = plain(await loadTables(server.db));
     const apply = (cookie: string, extra: object) =>
       call(server, 'POST', '/api/laptop-copy/apply', cookie, {
+        how: 'laptop',
         password: PASSWORD,
         codesPassword: CODES,
         copyId: shown.copyId,
@@ -283,6 +292,7 @@ describe('on the server', () => {
 
   it("puts the laptop's data in place and keeps the server's accounts", async () => {
     const res = await call(server, 'POST', '/api/laptop-copy/apply', owner, {
+      how: 'laptop',
       password: PASSWORD,
       codesPassword: CODES,
       copyId: shown.copyId,
@@ -311,6 +321,124 @@ describe('on the server', () => {
     expect(await readFile(path.join(serverUploads(), FILE), 'utf8')).toBe('%PDF-test');
     // Still signed in, and the copy is gone.
     expect((await state()).comparison).toBeNull();
+  });
+
+  it('merges: the laptop as it is, plus what only the server has', async () => {
+    const db = server.db;
+    // The database again stands for a server filled on its own, with ids of its own.
+    const one = await db.vehicle.findUniqueOrThrow({ where: { serial: 'LC-1' } });
+    await db.vehicle.deleteMany({ where: { serial: { in: ['LC-1', 'LC-2'] } } });
+    const site = await db.location.create({
+      data: { code: 'lc_loc', nameEn: 'אתר מיזוג', nameHe: 'אתר מיזוג' },
+    });
+    const run = await db.importRun.create({
+      data: { target: 'service', fileName: 'f', sheet: 's', created: 1, updated: 0, skipped: 0 },
+    });
+    const base = { typeId: one.typeId, make: 'Test', model: 'Server' };
+    const mine = await db.vehicle.create({
+      data: {
+        ...base,
+        serial: 'lc-1',
+        engineHours: 150,
+        operatorName: 'Dana',
+        locationId: site.id,
+        services: {
+          create: [
+            // The laptop has these two: once exactly, once with the day read as the month.
+            { date: new Date('2026-11-02'), description: 'טיפול 500 — כ"ע 1' },
+            { date: new Date('2026-02-11'), description: 'טיפול 500' },
+            { date: new Date('2026-10-01'), description: 'Only the server knows' },
+          ],
+        },
+        malfunctions: {
+          create: {
+            reportedAt: new Date('2026-12-01'),
+            severity: 'CRITICAL',
+            description: 'Broken',
+          },
+        },
+        usageReadings: { create: { at: new Date(), engineHours: 150, source: 'form' } },
+      },
+      include: { services: true },
+    });
+    const kept = mine.services.find((s) => s.description === 'Only the server knows')!;
+    for (const s of mine.services)
+      await db.event.create({
+        data: {
+          type: 'SERVICE',
+          vehicleId: mine.id,
+          occurredAt: s.date,
+          sourceType: 'ServiceRecord',
+          sourceId: s.id,
+          importRunId: run.id,
+        },
+      });
+    await db.vehicle.create({
+      data: {
+        ...base,
+        serial: 'LC-9',
+        events: { create: { type: 'VEHICLE_CREATED', occurredAt: new Date() } },
+      },
+    });
+    await db.item.create({
+      data: { kind: 'bucket', name: 'LC merge bucket', currentVehicleId: mine.id },
+    });
+
+    await send(owner, copy, 0, copy.length);
+    const shownNow = (await state()).comparison!;
+    const seen = shownNow.vehicles.find((v) => v.serial.toUpperCase() === 'LC-1')!;
+    expect(
+      seen.records
+        .filter((r) => r.clash)
+        .map((r) => r.date)
+        .sort(),
+    ).toEqual(['2026-02-11', '2026-11-02']);
+    const res = await call(server, 'POST', '/api/laptop-copy/apply', owner, {
+      how: 'merge',
+      password: PASSWORD,
+      codesPassword: CODES,
+      copyId: shownNow.copyId,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(asked.map((a) => a.slice(0, 2))).toEqual([['snapshot', 'before-merge']]);
+    expect(shownNow.merge).toMatchObject({ vehicles: 1, items: 1, keptRecords: 2 });
+
+    const merged = await db.vehicle.findUniqueOrThrow({
+      where: { serial: 'LC-1' },
+      include: { services: true, malfunctions: true, location: true, usageReadings: true },
+    });
+    // The laptop's own values stay; blanks are filled; its two services and one more.
+    expect(merged).toMatchObject({ id: one.id, model: 'One', engineHours: 100 });
+    expect(merged).toMatchObject({ operatorName: 'Dana', location: { nameHe: 'אתר מיזוג' } });
+    expect(merged.services.map((s) => s.description).sort()).toEqual(
+      ['Only on the laptop', 'Only the server knows', 'טיפול 500'].sort(),
+    );
+    expect(merged.malfunctions).toHaveLength(1);
+    expect(merged.status).toBe('RED');
+    expect(merged.usageReadings).toEqual([]); // it says 150, the laptop 100
+    const events = await db.event.findMany({ where: { vehicleId: one.id, type: 'SERVICE' } });
+    expect(events).toEqual([expect.objectContaining({ sourceId: kept.id, importRunId: run.id })]);
+    expect(await db.vehicle.count({ where: { serial: { in: ['LC-2', 'LC-9'] } } })).toBe(2);
+    const bucket = await db.item.findFirstOrThrow({ where: { name: 'LC merge bucket' } });
+    expect(bucket.currentVehicleId).toBe(one.id);
+    // Every laptop row is still there.
+    for (const t of TABLES_MOVED) {
+      const ids = new Set((await loadTables(db))[t].map((r) => r.id));
+      expect(before[t].filter((r) => r.id && !ids.has(r.id))).toEqual([]);
+    }
+
+    // Merging the same copy again adds nothing.
+    await send(owner, copy, 0, copy.length);
+    const again = (await state()).comparison!;
+    const total = await db.serviceRecord.count();
+    await call(server, 'POST', '/api/laptop-copy/apply', owner, {
+      how: 'merge',
+      password: PASSWORD,
+      codesPassword: CODES,
+      copyId: again.copyId,
+    });
+    expect(await db.serviceRecord.count()).toBe(total);
+    await db.item.deleteMany({ where: { name: 'LC merge bucket' } });
   });
 
   it('drops the copy when the server data is kept', async () => {

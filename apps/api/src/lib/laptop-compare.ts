@@ -12,7 +12,7 @@ import {
 import type { Row, Tables } from './laptop-file';
 
 /** Where each record kind lives, its date, and the words that tell one from another. */
-const KINDS: Record<
+export const KINDS: Record<
   CopyKind,
   { table: keyof Tables; date: string; text: (r: Row, names: Names) => unknown[] }
 > = {
@@ -34,34 +34,57 @@ const KINDS: Record<
 };
 
 /** A place's or fluid's name, by id. Hebrew, as the fleet writes them. */
-type Names = (id: unknown) => string | null;
+export type Names = (id: unknown) => string | null;
 
-const norm = (v: unknown) =>
+export const norm = (v: unknown) =>
   String(v ?? '')
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim();
-const code = (v: unknown) => norm(v).replace(/[^\p{L}\p{N}]/gu, '');
-const live = (rows: Row[]) => rows.filter((r) => !r.deletedAt && !r.retiredAt);
-const day = (v: unknown) => (typeof v === 'string' ? v.slice(0, 10) : '');
+export const code = (v: unknown) => norm(v).replace(/[^\p{L}\p{N}]/gu, '');
+export const live = (rows: Row[]) => rows.filter((r) => !r.deletedAt && !r.retiredAt);
+export const day = (v: unknown) => (typeof v === 'string' ? v.slice(0, 10) : '');
 
-function side(t: Tables) {
+/** The words that tell a record of this kind from others, as one line. */
+export const recordText = (kind: CopyKind, r: Row, names: Names) =>
+  KINDS[kind]
+    .text(r, names)
+    .filter((w) => w !== null && w !== undefined && w !== '')
+    .join(' · ');
+
+export const itemKey = (i: Row) => code(i.serial) || `${norm(i.kind)}|${norm(i.name)}`;
+
+/** Every list entry's names, by id. */
+export function listNames(t: Tables) {
   const names = new Map<unknown, { en: string; he: string }>();
   for (const table of ['Department', 'Location', 'VehicleType', 'FluidType'] as const)
     for (const r of t[table]) names.set(r.id, { en: String(r.nameEn), he: String(r.nameHe) });
+  return names;
+}
+
+type RecordLine = CopyVehicle['records'][number] & { id: unknown };
+
+function side(t: Tables) {
+  const names = listNames(t);
   const he: Names = (id) => names.get(id)?.he ?? null;
 
-  const records = new Map<unknown, CopyVehicle['records']>();
+  const records = new Map<unknown, RecordLine[]>();
   const counts = {} as Record<CopyKind, number>;
   for (const kind of COPY_KINDS) {
-    const { table, date, text } = KINDS[kind];
+    const { table, date } = KINDS[kind];
     // A tool's transport isn't on any vehicle.
     const rows = live(t[table]).filter((r) => r.vehicleId);
     counts[kind] = rows.length;
     for (const r of rows) {
       const list = records.get(r.vehicleId) ?? [];
-      const words = text(r, he).filter((w) => w !== null && w !== undefined && w !== '');
-      list.push({ on: 'server', kind, date: day(r[date]), text: words.join(' · ').slice(0, 200) });
+      list.push({
+        id: r.id,
+        on: 'server',
+        clash: false,
+        kind,
+        date: day(r[date]),
+        text: recordText(kind, r, he).slice(0, 200),
+      });
       records.set(r.vehicleId, list);
     }
   }
@@ -105,7 +128,10 @@ const sameValue = (key: CopyField, a: CopyValue, b: CopyValue) => {
 };
 
 /** The same vehicle in the other copy: by serial, else by VIN, else by plate. */
-function matchVehicles(server: Side, laptop: Side): [Row | null, Row | null][] {
+export function matchVehicles(
+  server: { vehicles: Row[] },
+  laptop: { vehicles: Row[] },
+): [Row | null, Row | null][] {
   const left = new Set(laptop.vehicles);
   const pairs = new Map<Row, Row>();
   for (const key of ['serial', 'vin', 'licenseNo']) {
@@ -124,8 +150,8 @@ function matchVehicles(server: Side, laptop: Side): [Row | null, Row | null][] {
 }
 
 /** Records only one side has: the same kind, day and words count as the same record. */
-function recordDiff(a: CopyVehicle['records'], b: CopyVehicle['records']) {
-  const key = (r: CopyVehicle['records'][number]) => `${r.kind}|${r.date}|${norm(r.text)}`;
+function recordDiff(a: RecordLine[], b: RecordLine[], clashes: ReadonlySet<unknown>) {
+  const key = (r: RecordLine) => `${r.kind}|${r.date}|${norm(r.text)}`;
   const spare = new Map<string, number>();
   for (const r of b) spare.set(key(r), (spare.get(key(r)) ?? 0) + 1);
   const onlyA = a.filter((r) => {
@@ -139,8 +165,8 @@ function recordDiff(a: CopyVehicle['records'], b: CopyVehicle['records']) {
     return n > 0;
   });
   return [
-    ...onlyA.map((r) => ({ ...r, on: 'server' as const })),
-    ...onlyB.map((r) => ({ ...r, on: 'laptop' as const })),
+    ...onlyA.map(({ id, ...r }) => ({ ...r, on: 'server' as const, clash: clashes.has(id) })),
+    ...onlyB.map(({ id: _id, ...r }) => ({ ...r, on: 'laptop' as const })),
   ].sort((x, y) => y.date.localeCompare(x.date));
 }
 
@@ -148,6 +174,8 @@ function recordDiff(a: CopyVehicle['records'], b: CopyVehicle['records']) {
 export function compareCopies(
   serverTables: Tables,
   laptopTables: Tables,
+  /** Server records a merge would leave out, by id. */
+  clashes: ReadonlySet<unknown> = new Set(),
 ): Pick<LaptopComparison, 'totals' | 'lastChange' | 'vehicles' | 'items'> {
   const server = side(serverTables);
   const laptop = side(laptopTables);
@@ -174,12 +202,12 @@ export function compareCopies(
       records: recordDiff(
         s ? (server.records.get(s.id) ?? []) : [],
         l ? (laptop.records.get(l.id) ?? []) : [],
+        clashes,
       ),
     };
   });
   vehicles.sort((a, b) => a.serial.localeCompare(b.serial, 'en', { numeric: true }));
 
-  const itemKey = (i: Row) => code(i.serial) || `${norm(i.kind)}|${norm(i.name)}`;
   const itemsOf = (s: Side) => new Set(s.items.map(itemKey));
   const [si, li] = [itemsOf(server), itemsOf(laptop)];
   return {

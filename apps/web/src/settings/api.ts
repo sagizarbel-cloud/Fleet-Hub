@@ -286,6 +286,10 @@ export function useDiscardLaptopCopy() {
 
 export const useApplyLaptopCopy = () =>
   useMutation({
-    mutationFn: (json: { password: string; codesPassword?: string; copyId: string }) =>
-      api<{ ok: true }>('/laptop-copy/apply', { method: 'POST', json }),
+    mutationFn: (json: {
+      how: 'laptop' | 'merge';
+      password: string;
+      codesPassword?: string;
+      copyId: string;
+    }) => api<{ ok: true }>('/laptop-copy/apply', { method: 'POST', json }),
   });

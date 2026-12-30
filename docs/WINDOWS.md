@@ -72,7 +72,8 @@ A backup restores on the same laptop setup.
    an admin and choose **Save to a file**. If vehicles have start codes, type a password for them.
 2. On the server's site, open **Settings → Laptop data** and choose that file. The page shows what
    differs; nothing changes yet.
-3. A data owner picks which data stays. Using the laptop's asks for their password and saves a
+3. A data owner merges the two (the laptop's data, plus what only the server has) or keeps one of
+   them whole. Merging or using the laptop's asks for their password and saves a
    snapshot first (**Settings → Backups** puts it back).
 
 Stop entering data on the laptop once the file is saved: later changes aren't in it.

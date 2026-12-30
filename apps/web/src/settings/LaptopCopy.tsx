@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, Download, Laptop, Server, Trash2, Upload } from 'lucide-react';
+import { ChevronDown, Combine, Download, Laptop, Server, Trash2, Upload } from 'lucide-react';
 import {
   COPY_DATE_FIELDS,
   type CopyField,
@@ -378,6 +378,9 @@ function VehicleDiff({ v }: { v: CopyVehicle }) {
                   <span>{t(`vehicle.records.one.${r.kind}`)}</span>
                   {r.date && <bdi className="num text-muted">{day(r.date)}</bdi>}
                   <bdi className="min-w-0 break-words">{r.text}</bdi>
+                  {r.clash && (
+                    <span className="text-warn text-xs">{t('settings.move.compare.clash')}</span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -388,10 +391,37 @@ function VehicleDiff({ v }: { v: CopyVehicle }) {
   );
 }
 
+/** What the merge adds from the server, and where the laptop's version stays. */
+function MergePlan({ data: { merge } }: { data: LaptopComparison }) {
+  const { t, i18n } = useTranslation();
+  const n = (v: number) => numberFormat(localeOf(i18n.language)).format(v);
+  return (
+    <div className="space-y-1 text-sm" data-testid="merge-plan">
+      <h3 className="font-medium">{t('settings.move.merge.plan')}</h3>
+      <ul className="text-muted list-disc space-y-0.5 ps-5">
+        <li>
+          {t('settings.move.merge.adds', {
+            vehicles: n(merge.vehicles),
+            items: n(merge.items),
+            records: n(merge.records),
+            details: n(merge.details),
+          })}
+        </li>
+        <li>
+          {t('settings.move.merge.keeps', {
+            details: n(merge.keptDetails),
+            records: n(merge.keptRecords),
+          })}
+        </li>
+      </ul>
+    </div>
+  );
+}
+
 function Choice({ data, canApprove }: { data: LaptopComparison; canApprove: boolean }) {
   const { t } = useTranslation();
   const [reduced] = useState(prefersReducedMotion);
-  const [asking, setAsking] = useState<'laptop' | 'server' | null>(null);
+  const [asking, setAsking] = useState<'merge' | 'laptop' | 'server' | null>(null);
   const [codes, setCodes] = useState('');
   const apply = useApplyLaptopCopy();
   const discard = useDiscardLaptopCopy();
@@ -410,7 +440,18 @@ function Choice({ data, canApprove }: { data: LaptopComparison; canApprove: bool
     return <p className="glass text-muted p-4 text-sm">{t('settings.move.ownerOnly')}</p>;
   return (
     <Panel title={t('settings.move.choose.title')} hint={t('settings.move.choose.hint')}>
+      <MergePlan data={data} />
       <div className="flex flex-wrap gap-2">
+        <Button
+          onClick={() => {
+            apply.reset();
+            setAsking('merge');
+          }}
+          data-testid="merge-laptop"
+        >
+          <Combine aria-hidden />
+          {t('settings.move.choose.merge')}
+        </Button>
         <Button variant="outline" onClick={() => setAsking('server')} data-testid="keep-server">
           <Server aria-hidden />
           {t('settings.move.choose.server')}
@@ -427,23 +468,28 @@ function Choice({ data, canApprove }: { data: LaptopComparison; canApprove: bool
           {t('settings.move.choose.laptop')}
         </Button>
       </div>
-      {asking === 'laptop' && (
+      {(asking === 'laptop' || asking === 'merge') && (
         <ApproveSheet
-          title={t('settings.move.apply.title')}
-          submit={t('settings.move.apply.submit')}
+          title={t(`settings.move.${asking === 'merge' ? 'merge' : 'apply'}.title`)}
+          submit={t(`settings.move.${asking === 'merge' ? 'merge' : 'apply'}.submit`)}
           working={t('settings.move.apply.working')}
           pending={apply.isPending || apply.isSuccess}
           error={issue || changed ? null : apply.error}
           onClose={() => setAsking(null)}
           onSubmit={(password) =>
             apply.mutate(
-              { password, codesPassword: codes || undefined, copyId: data.copyId },
+              {
+                how: asking,
+                password,
+                codesPassword: codes || undefined,
+                copyId: data.copyId,
+              },
               // Every page shows other data now.
               { onSuccess: () => window.location.assign('/') },
             )
           }
         >
-          <p>{t('settings.move.apply.warning')}</p>
+          <p>{t(`settings.move.${asking === 'merge' ? 'merge' : 'apply'}.warning`)}</p>
           <p className="text-muted">{t('settings.move.apply.undo')}</p>
           {changed && (
             <p role="alert" className="text-bad">

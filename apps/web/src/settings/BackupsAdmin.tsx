@@ -9,7 +9,14 @@ import { useBackups, useCreateBackup, useRestoreBackup } from './api';
 import { ApproveSheet } from './ApproveSheet';
 import { SettingsSkeleton } from './SettingsPage';
 
-const REASONS = ['daily', 'manual', 'before-import', 'before-laptop', 'before-restore'] as const;
+const REASONS = [
+  'daily',
+  'manual',
+  'before-import',
+  'before-laptop',
+  'before-merge',
+  'before-restore',
+] as const;
 const reasonOf = (r: string) => REASONS.find((k) => k === r) ?? 'other';
 const STALE_MS = 48 * 3_600_000;
 
